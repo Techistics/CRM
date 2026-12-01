@@ -5,6 +5,7 @@
 export const ADMIN_ROUTES = {
   overview: '/admin/overview',
   team: '/admin/team',
+  forms: '/admin/forms',
   leads: '/admin/leads',
   metaLeads: '/admin/meta-leads',
   kanban: '/admin/kanban',

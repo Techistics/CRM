@@ -11,6 +11,7 @@ import {
   Settings as SettingsIcon,
   Layers,
   BookOpen,
+  QrCode,
 } from 'lucide-react'
 
 import { ADMIN_ROUTES } from '@/lib/admin-nav'
@@ -32,6 +33,12 @@ export const adminMainNav: PermissionNavLink[] = [
     icon: Sparkles,
     matchPrefix: true,
     permission: 'templates.manage',
+  },
+  {
+    name: 'Forms',
+    href: ADMIN_ROUTES.forms,
+    icon: QrCode,
+    matchPrefix: true,
   },
   {
     name: 'Users',

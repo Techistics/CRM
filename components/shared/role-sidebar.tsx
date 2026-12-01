@@ -18,7 +18,7 @@ import type { Tenant } from '@/types/models'
 import {
   LayoutDashboard, Users, Wallet, LineChart, Import, Megaphone,
   UserCheck, Sparkles, BookOpen, KeyRound, Settings as SettingsIcon,
-  Layers, DollarSign,
+  Layers, DollarSign, QrCode,
 } from 'lucide-react'
 import { ADMIN_ROUTES } from '@/lib/admin-nav'
 import { PRO_ROUTES } from '@/lib/pro-nav'
@@ -69,6 +69,7 @@ export function RoleSidebar({
     { name: 'Analytics',         href: ADMIN_ROUTES.analytics,  icon: LineChart,       permission: 'analytics.view',  matchPrefix: true },
     { name: 'Finance',           href: ADMIN_ROUTES.finance,    icon: DollarSign,      permission: 'finance.view',    matchPrefix: true },
     { name: 'Templates',         href: ADMIN_ROUTES.templates,  icon: Sparkles,        permission: 'templates.manage',matchPrefix: true },
+    { name: 'Forms',             href: ADMIN_ROUTES.forms,      icon: QrCode,          matchPrefix: true },
     { name: 'Team',              href: ADMIN_ROUTES.team,       icon: Users,           permission: 'teams.manage',    matchPrefix: true, badgeKey: 'team' },
     { name: 'Counselor Diaries', href: ADMIN_ROUTES.diary,      icon: BookOpen,        permission: 'analytics.view',  matchPrefix: true },
   ]

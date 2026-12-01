@@ -47,7 +47,8 @@ export default async function proxy(req: NextRequest) {
 
   const isPublicRoute = PUBLIC_ROUTES.some(route => 
     pathname === route || pathname.startsWith(`${route}/`)
-  )
+  ) || pathname === '/f' || pathname.startsWith('/f/') ||
+    /^\/api\/forms\/[^/]+\/submit$/.test(pathname)
 
   // 1. JWT existence check
   const session = req.cookies.get('session')?.value

@@ -46,6 +46,63 @@ export const users = pgTable('users', {
   createdAt: timestamp('created_at').defaultNow(),
 })
 
+// ─── Offices ─────────────────────────────────────────────────
+export const offices = pgTable(
+  'offices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .references(() => tenants.id, { onDelete: 'cascade' })
+      .notNull(),
+    name: text('name').notNull(),
+    assignedTo: uuid('assigned_to').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    isActive: boolean('is_active').notNull().default(true),
+    sortOrder: integer('sort_order').notNull().default(0),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => ({
+    unq_tenant_name: unique().on(t.tenantId, t.name),
+  }),
+)
+
+// ─── Forms ───────────────────────────────────────────────────
+export const forms = pgTable('forms', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id')
+    .references(() => tenants.id, { onDelete: 'cascade' })
+    .notNull(),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  isActive: boolean('is_active').notNull().default(true),
+  createdBy: uuid('created_by').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+})
+
+// ─── Form Submission Log ─────────────────────────────────────
+export const formSubmissionLog = pgTable(
+  'form_submission_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    formId: uuid('form_id')
+      .references(() => forms.id, { onDelete: 'cascade' })
+      .notNull(),
+    ipHash: text('ip_hash').notNull(),
+    outcome: text('outcome').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => ({
+    idx_form_ip_created: index('idx_form_submission_log_form_ip_created_at').on(
+      t.formId,
+      t.ipHash,
+      t.createdAt,
+    ),
+  }),
+)
+
 // ─── Tenant membership ────────────────────────────────────────
 export const tenantMembers = pgTable(
   'tenant_members',
@@ -181,6 +238,9 @@ export const leads = pgTable('leads', {
   lastContactedAt: timestamp('last_contacted_at'),
 
   assignedTo: uuid('assigned_to').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  officeId: uuid('office_id').references(() => offices.id, {
     onDelete: 'set null',
   }),
   createdBy: uuid('created_by').references(() => users.id),

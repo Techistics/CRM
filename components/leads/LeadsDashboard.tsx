@@ -127,6 +127,7 @@ export function LeadsDashboard({
   const revIntakeMonthFilter = searchParams.get('revIntakeMonth') ?? undefined
   const revIntakeYearFilter = searchParams.get('revIntakeYear') ?? undefined
   const hasApplicationsFilter = searchParams.get('hasApplications') ?? undefined
+  const sourceFilter = searchParams.get('source') ?? undefined
   const campaignNameFilter = searchParams.get('campaignName') ?? undefined
   const importFileNameFilter = searchParams.get('importFileName') ?? undefined
 
@@ -169,6 +170,7 @@ export function LeadsDashboard({
       if (revIntakeMonthFilter) params.set('revIntakeMonth', revIntakeMonthFilter)
       if (revIntakeYearFilter) params.set('revIntakeYear', revIntakeYearFilter)
       if (hasApplicationsFilter) params.set('hasApplications', hasApplicationsFilter)
+      if (sourceFilter) params.set('source', sourceFilter)
       if (campaignNameFilter) params.set('campaignName', campaignNameFilter)
       if (importFileNameFilter) params.set('importFileName', importFileNameFilter)
       params.set('_t', Date.now().toString())
@@ -195,7 +197,7 @@ export function LeadsDashboard({
   }, [
     assignedTo, currentPage, pageSize, q, stageFilter, subStatusTypeFilter, subStatusIdFilter, closedActionFilter, tagsParam,
     appUniversityNameFilter, appCourseNameFilter, appSourceFilter, appStatusFilter, appIntakeMonthFilter, appIntakeYearFilter,
-    leadIntakeMonthFilter, leadIntakeYearFilter, revIntakeMonthFilter, revIntakeYearFilter, hasApplicationsFilter, campaignNameFilter, importFileNameFilter
+    leadIntakeMonthFilter, leadIntakeYearFilter, revIntakeMonthFilter, revIntakeYearFilter, hasApplicationsFilter, sourceFilter, campaignNameFilter, importFileNameFilter
   ])
 
   useEffect(() => {
@@ -247,13 +249,14 @@ export function LeadsDashboard({
     if (leadIntakeMonthFilter || leadIntakeYearFilter) count++
     if (revIntakeMonthFilter || revIntakeYearFilter) count++
     if (hasApplicationsFilter) count++
+    if (sourceFilter) count++
     if (campaignNameFilter) count++
     if (importFileNameFilter) count++
     return count
   }, [
     stageFilter, subStatusTypeFilter, subStatusIdFilter, closedActionFilter, assignedTo, tagsParam,
     appUniversityNameFilter, appCourseNameFilter, appSourceFilter, appStatusFilter,
-    leadIntakeMonthFilter, leadIntakeYearFilter, revIntakeMonthFilter, revIntakeYearFilter, hasApplicationsFilter, campaignNameFilter, importFileNameFilter
+    leadIntakeMonthFilter, leadIntakeYearFilter, revIntakeMonthFilter, revIntakeYearFilter, hasApplicationsFilter, sourceFilter, campaignNameFilter, importFileNameFilter
   ])
 
   const handleToggleSelect = useCallback((id: string, checked: boolean) => {

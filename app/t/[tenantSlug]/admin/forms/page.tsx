@@ -3,6 +3,7 @@ import { and, asc, eq, isNull } from 'drizzle-orm'
 import { db } from '@/db'
 import { forms, offices, tenantMembers, users } from '@/db/schema'
 import { requireTenantAdminSession } from '@/lib/tenant-server'
+import { FORM_OFFICE_AUTOASSIGN_ENABLED } from '@/lib/forms/config'
 
 import FormsManagementClient from './FormsManagementClient'
 
@@ -16,6 +17,8 @@ export default async function FormsPage() {
         name: forms.name,
         slug: forms.slug,
         isActive: forms.isActive,
+        assignmentMode: forms.assignmentMode,
+        fields: forms.fields,
       })
       .from(forms)
       .where(eq(forms.tenantId, tenant.id))
@@ -53,6 +56,7 @@ export default async function FormsPage() {
       initialForms={formRows}
       initialOffices={officeRows}
       members={members}
+      officeAutoAssignEnabled={FORM_OFFICE_AUTOASSIGN_ENABLED}
     />
   )
 }

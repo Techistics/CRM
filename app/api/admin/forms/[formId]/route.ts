@@ -6,11 +6,19 @@ import { db } from '@/db'
 import { forms } from '@/db/schema'
 import { requireTenantAdminApi } from '@/lib/tenant-api'
 import { errorResponse, successResponse, withApiErrorHandling } from '@/lib/api-response'
+import { formFieldsSchema } from '@/lib/forms/field-definition'
 
 const updateFormSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   isActive: z.boolean().optional(),
-}).strict().refine((value) => value.name !== undefined || value.isActive !== undefined)
+  assignmentMode: z.enum(['inbox', 'office']).optional(),
+  fields: formFieldsSchema.nullable().optional(),
+}).strict().refine((value) =>
+  value.name !== undefined ||
+  value.isActive !== undefined ||
+  value.assignmentMode !== undefined ||
+  value.fields !== undefined,
+)
 
 export async function PATCH(
   request: NextRequest,
@@ -40,6 +48,8 @@ export async function PATCH(
         name: forms.name,
         slug: forms.slug,
         isActive: forms.isActive,
+        assignmentMode: forms.assignmentMode,
+        fields: forms.fields,
       })
 
     if (!form) return errorResponse('Form not found', 'NOT_FOUND', 404)

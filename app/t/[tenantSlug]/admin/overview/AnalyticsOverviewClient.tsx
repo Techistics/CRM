@@ -13,6 +13,30 @@ import { TeamPerformanceTable } from '@/components/consulty-dashboard/team-perfo
 import { TeamSnapshot } from '@/components/consulty-dashboard/team-snapshot'
 import type { AgentStat, ChartWindow, PipelineChartSnapshot } from '@/types/analytics'
 
+function parseLocalDate(dateOnly: string | null): Date | null {
+  if (!dateOnly) return null
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateOnly)
+  if (!match) return null
+
+  const [, yearString, monthString, dayString] = match
+  const year = Number(yearString)
+  const month = Number(monthString)
+  const day = Number(dayString)
+  const date = new Date(year, month - 1, day)
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null
+  }
+  return date
+}
+
+function formatLocalDate(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
 export default function AnalyticsOverviewClient({
   chartByWindow: _chartByWindow,
   overdueRemindersCount: _overdueRemindersCount,
@@ -73,7 +97,7 @@ export default function AnalyticsOverviewClient({
     inProgress: { value: string; positive: boolean }
     closed: { value: string; positive: boolean }
   }
-  dateRange: { from: Date | string | null; to: Date | string | null }
+  dateRange: { from: string | null; to: string | null }
   agentStageBreakdown?: Array<{
     agentId: string | null
     agentName: string
@@ -94,11 +118,10 @@ export default function AnalyticsOverviewClient({
   const searchParams = useSearchParams()
   const params = useParams()
   const tenantSlug = String(params?.tenantSlug ?? '')
-
   const safeDateRange = useMemo(
     () => ({
-      from: dateRange.from ? new Date(dateRange.from) : null,
-      to: dateRange.to ? new Date(dateRange.to) : null,
+      from: parseLocalDate(dateRange.from),
+      to: parseLocalDate(dateRange.to),
     }),
     [dateRange.from, dateRange.to],
   )
@@ -133,8 +156,8 @@ export default function AnalyticsOverviewClient({
 
     try {
       const q = new URLSearchParams()
-      if (safeDateRange.from) q.set('from', safeDateRange.from.toISOString().split('T')[0])
-      if (safeDateRange.to) q.set('to', safeDateRange.to.toISOString().split('T')[0])
+      if (dateRange.from) q.set('from', dateRange.from)
+      if (dateRange.to) q.set('to', dateRange.to)
       q.set('tenantSlug', tenantSlug)
 
       const url = `/api/reports/${type}-export?${q.toString()}`
@@ -164,10 +187,15 @@ export default function AnalyticsOverviewClient({
   const handleRangeChange = (range: { from: Date | null; to: Date | null }) => {
     if (allLeads) setAllLeadsPersisted(false)
     const nextParams = new URLSearchParams(searchParams.toString())
-    if (range.from) nextParams.set('from', range.from.toISOString().split('T')[0])
-    else nextParams.delete('from')
-    if (range.to) nextParams.set('to', range.to.toISOString().split('T')[0])
-    else nextParams.delete('to')
+    if (!range.from && !range.to) {
+      nextParams.set('from', '')
+      nextParams.set('to', '')
+    } else {
+      if (range.from) nextParams.set('from', formatLocalDate(range.from))
+      else nextParams.delete('from')
+      if (range.to) nextParams.set('to', formatLocalDate(range.to))
+      else nextParams.delete('to')
+    }
     router.push(`${pathname}?${nextParams.toString()}`, { scroll: false })
   }
 

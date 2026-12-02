@@ -1,0 +1,2 @@
+export const FORM_OFFICE_AUTOASSIGN_ENABLED =
+  process.env.FORM_OFFICE_AUTOASSIGN_ENABLED === 'true'

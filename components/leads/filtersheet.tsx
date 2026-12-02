@@ -7,6 +7,7 @@ import { AlertTriangle, Filter, RotateCcw, ChevronDown, ChevronRight } from 'luc
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from '@/components/ui/sheet'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TagFilter } from '@/components/leads/TagFilter'
 import { MonthYearSelect } from '@/components/leads/Monthyearselect'
@@ -69,6 +70,8 @@ export function FilterSheet({
   }), [searchParams])
 
   const [pendingFilters, setPendingFilters] = useState<PendingFilters>(buildInitialFilters)
+  const selectedStages = pendingFilters.stage?.split(',').filter(Boolean) ?? []
+  const selectedStage = selectedStages.length === 1 ? selectedStages[0] : null
 
   const loadFilterOptions = useCallback(async () => {
     setFilterOptionsError(null)
@@ -136,9 +139,10 @@ export function FilterSheet({
   }, [isOpen])
 
   useEffect(() => {
-    const stageKey = pendingFilters.stage
+    const stageKey = selectedStage
     if (!stageKey) {
       setSubStatuses([])
+      setSubStatusesLoading(false)
       return
     }
     setSubStatusesLoading(true)
@@ -164,7 +168,7 @@ export function FilterSheet({
       })
       .catch(() => setSubStatuses([]))
       .finally(() => setSubStatusesLoading(false))
-  }, [pendingFilters.stage])
+  }, [selectedStage])
 
   const subStatusOptions = useMemo(
     () => buildSubStatusOptions(subStatuses, pendingFilters.subStatusType),
@@ -186,9 +190,9 @@ export function FilterSheet({
     }
 
     setOrDelete('tags', pendingFilters.tags.length > 0 ? pendingFilters.tags.join(',') : null)
-    setOrDelete('stage', pendingFilters.stage && pendingFilters.stage !== 'all' ? pendingFilters.stage : null)
+    setOrDelete('stage', selectedStages.length > 0 ? selectedStages.join(',') : null)
     setOrDelete('subStatusType', pendingFilters.subStatusType)
-    setOrDelete('subStatusId', pendingFilters.stage && pendingFilters.subStatusType ? pendingFilters.subStatusId : null)
+    setOrDelete('subStatusId', selectedStages.length === 1 && pendingFilters.subStatusType ? pendingFilters.subStatusId : null)
     setOrDelete('closedAction', pendingFilters.closedAction)
     setOrDelete('assignedTo', pendingFilters.assignedTo && pendingFilters.assignedTo !== 'all' ? pendingFilters.assignedTo : null)
     setOrDelete('campaignName', pendingFilters.campaignName)
@@ -277,26 +281,33 @@ export function FilterSheet({
               <div className="space-y-3.5">
               <div className="space-y-1.5">
                 <Label className={FIELD_LABEL_CLASS}>Pipeline Stage</Label>
-                <Select
-                  value={pendingFilters.stage ?? 'all'}
-                  onValueChange={(val) => patch({
-                    stage: val === 'all' ? null : val,
-                    subStatusType: null,
-                    subStatusId: null,
-                    closedAction: null,
-                  })}
-                >
-                  <SelectTrigger className={FIELD_TRIGGER_CLASS}><SelectValue placeholder="Any Stage" /></SelectTrigger>
-                  <SelectContent className={DROPDOWN_SCROLL_CLASS}>
-                    <SelectItem value="all">Any Stage</SelectItem>
-                    {tenantStages.map((s) => (
-                      <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/60 p-2 dark:border-slate-700/80 dark:bg-slate-800/80">
+                  {tenantStages.map((stage) => (
+                    <label key={stage.key} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700/70">
+                      <Checkbox
+                        checked={selectedStages.includes(stage.key)}
+                        onCheckedChange={(checked) => {
+                          const nextStages = checked
+                            ? [...selectedStages, stage.key]
+                            : selectedStages.filter((key) => key !== stage.key)
+                          patch({
+                            stage: nextStages.length > 0 ? nextStages.join(',') : null,
+                            subStatusType: null,
+                            subStatusId: null,
+                            closedAction: null,
+                          })
+                        }}
+                      />
+                      <span>{stage.label}</span>
+                    </label>
+                  ))}
+                  {selectedStages.length === 0 && (
+                    <p className="px-2 py-1 text-xs text-slate-400">Any Stage</p>
+                  )}
+                </div>
               </div>
 
-              {!pendingFilters.stage && (
+              {selectedStages.length === 0 && (
                 <div className="space-y-1.5">
                   <Label className={FIELD_LABEL_CLASS}>Lead Status</Label>
                   <Select
@@ -318,7 +329,7 @@ export function FilterSheet({
                 </div>
               )}
 
-              {pendingFilters.stage && (
+              {selectedStages.length > 0 && (
                 <div className="space-y-1.5">
                   <Label className={FIELD_LABEL_CLASS}>Status Type</Label>
                   <div className="flex gap-1 rounded-xl bg-slate-100/90 dark:bg-slate-800 p-1 border border-slate-200/60 dark:border-slate-700/60">
@@ -345,7 +356,7 @@ export function FilterSheet({
                 </div>
               )}
 
-              {pendingFilters.stage && pendingFilters.subStatusType && (
+              {selectedStages.length === 1 && pendingFilters.subStatusType && (
                 <div className="space-y-1.5">
                   <Label className={FIELD_LABEL_CLASS}>Sub-Status</Label>
                   <Select

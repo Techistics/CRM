@@ -73,9 +73,9 @@ export async function PATCH(
 
     const { role, customRoleId } = parsed.data
     const email = (body as { email?: string })?.email?.trim()
-    const roleError = await validateCustomRoleId(ctx.tenant.id, role, customRoleId)
-    if (roleError) return errorResponse(roleError, 'INVALID_CUSTOM_ROLE', 400)
     const resolvedCustomRoleId = role === 'PRO' ? (customRoleId ?? null) : null
+    const roleError = await validateCustomRoleId(ctx.tenant.id, role, resolvedCustomRoleId)
+    if (roleError) return errorResponse(roleError, 'INVALID_CUSTOM_ROLE', 400)
 
     // Ownership Check: Creator cannot be downgraded
     if (userId === ctx.tenant.createdBy && role !== 'ADMIN') {

@@ -26,6 +26,7 @@ import { WhatsappLogger } from '@/components/leads/WhatsappLogger'
 import { LeadDeleteButton } from '@/components/leads/LeadDeleteButton'
 import { LeadRevenueCard } from '@/components/leads/LeadRevenueCard'
 import { ApplicationTab } from '@/components/leads/ApplicationTab'
+import { FormAnswers } from '@/components/forms/FormAnswers'
 import SubStatusCustomFieldsForm from '@/components/leads/SubStatusCustomFieldsForm'
 import {
   areCustomFieldsComplete,
@@ -482,6 +483,7 @@ export default function LeadDetailClient({
                   ))}
                 </div>
               </div>
+              <FormAnswers answers={lead.rawData} />
 
               <div className={`bg-white border border-slate-200 rounded-xl p-5 shadow-crm-sm dark:bg-[#0f172a] dark:border-slate-700`}>
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-4">Edit Lead Fields</h2>

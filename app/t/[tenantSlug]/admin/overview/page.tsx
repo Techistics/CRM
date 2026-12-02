@@ -8,6 +8,29 @@ import { requirePermissionSession } from '@/lib/tenant-server'
 import { dashboardLeadVisibilityFilter } from '@/lib/dashboard-leads'
 import { closedLeadWhere, openLeadWhere } from '@/lib/lead-status'
 
+function parseDateOnly(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) return null
+
+  const [, yearString, monthString, dayString] = match
+  const year = Number(yearString)
+  const month = Number(monthString)
+  const day = Number(dayString)
+  const date = new Date(year, month - 1, day)
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null
+  }
+  return date
+}
+
+function formatDateOnly(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
 export default async function AdminOverviewPage({
   searchParams,
 }: {
@@ -17,32 +40,28 @@ export default async function AdminOverviewPage({
   const { from, to } = await searchParams
   const leadVisibilityFilter = dashboardLeadVisibilityFilter(role === 'PRO')
 
+  let rangeFrom = from && parseDateOnly(from) ? from : null
+  let rangeTo = to && parseDateOnly(to) ? to : null
   let startDate: Date | null = null
   let endDate: Date | null = null
 
-  if (from) {
-    const d = new Date(from)
-    if (!isNaN(d.getTime())) {
-      startDate = d
-      startDate.setHours(0, 0, 0, 0)
-    }
+  if (rangeFrom) {
+    startDate = parseDateOnly(rangeFrom)
   }
-  if (to) {
-    const d = new Date(to)
-    if (!isNaN(d.getTime())) {
-      endDate = d
-      endDate.setHours(23, 59, 59, 999)
-    }
+  if (rangeTo) {
+    endDate = parseDateOnly(rangeTo)
+    endDate?.setHours(23, 59, 59, 999)
   }
 
-  // If both are missing (initial load), default to This Month
+  // If both are missing (initial load), default to Last 30 Days.
   if (from === undefined && to === undefined) {
-    startDate = new Date()
-    startDate.setDate(1)
+    const today = new Date()
+    startDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29)
     startDate.setHours(0, 0, 0, 0)
-    
-    endDate = new Date()
+    endDate = new Date(today)
     endDate.setHours(23, 59, 59, 999)
+    rangeFrom = formatDateOnly(startDate)
+    rangeTo = formatDateOnly(endDate)
   }
 
   const dateCondition = startDate && endDate
@@ -395,7 +414,7 @@ export default async function AdminOverviewPage({
       teamPerformance={teamPerformance.rows as any}
       sparklines={sparklines}
       trends={trends}
-      dateRange={{ from: startDate, to: endDate }}
+      dateRange={{ from: rangeFrom, to: rangeTo }}
       agentStageBreakdown={agentStageBreakdown}
       unassignedBreakdown={unassignedBreakdown}
       filteredAgentStageBreakdown={filteredAgentStageBreakdown}

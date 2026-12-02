@@ -114,4 +114,14 @@ describe('createLeadFromIntake', () => {
     expect(r.status).toBe('created')
     if (r.status === 'created') expect(r.lead.officeId).toBe(office.id)
   })
+
+  it('saves trusted rawData supplied through options', async () => {
+    const rawData = { form: { formId: 'trusted-form-id', answers: [] } }
+    const result = await m.create(
+      { fullName: 'Form Raw Data', contactNumber: '03006660006' },
+      { ...opts(tenantA), rawData },
+    )
+    expect(result.status).toBe('created')
+    if (result.status === 'created') expect(result.lead.rawData).toEqual(rawData)
+  })
 })

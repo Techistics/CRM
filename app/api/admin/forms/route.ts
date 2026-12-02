@@ -6,10 +6,13 @@ import { db } from '@/db'
 import { forms } from '@/db/schema'
 import { requireTenantAdminApi } from '@/lib/tenant-api'
 import { errorResponse, successResponse, withApiErrorHandling } from '@/lib/api-response'
+import { formFieldsSchema } from '@/lib/forms/field-definition'
 
 const createFormSchema = z.object({
   name: z.string().trim().min(1).max(100),
   slug: z.string().trim().min(1).max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  assignmentMode: z.enum(['inbox', 'office']).optional(),
+  fields: formFieldsSchema.nullable().optional(),
 }).strict()
 
 const slugQuerySchema = z.object({
@@ -44,6 +47,8 @@ export async function GET(request: NextRequest) {
         name: forms.name,
         slug: forms.slug,
         isActive: forms.isActive,
+        assignmentMode: forms.assignmentMode,
+        fields: forms.fields,
       })
       .from(forms)
       .where(eq(forms.tenantId, ctx.tenant.id))
@@ -80,6 +85,8 @@ export async function POST(request: NextRequest) {
           tenantId: ctx.tenant.id,
           name: parsed.data.name,
           slug: parsed.data.slug,
+          assignmentMode: parsed.data.assignmentMode ?? 'office',
+          fields: parsed.data.fields ?? null,
           createdBy: ctx.dbUserId,
         })
         .returning({
@@ -87,6 +94,8 @@ export async function POST(request: NextRequest) {
           name: forms.name,
           slug: forms.slug,
           isActive: forms.isActive,
+          assignmentMode: forms.assignmentMode,
+          fields: forms.fields,
         })
       return successResponse({ form }, 201)
     } catch (error) {

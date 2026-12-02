@@ -70,6 +70,7 @@ export function RoleSidebar({
     { name: 'Finance',           href: ADMIN_ROUTES.finance,    icon: DollarSign,      permission: 'finance.view',    matchPrefix: true },
     { name: 'Templates',         href: ADMIN_ROUTES.templates,  icon: Sparkles,        permission: 'templates.manage',matchPrefix: true },
     { name: 'Forms',             href: ADMIN_ROUTES.forms,      icon: QrCode,          matchPrefix: true },
+    { name: 'QR Leads',          href: ADMIN_ROUTES.qrLeads,     icon: QrCode,          matchPrefix: true },
     { name: 'Team',              href: ADMIN_ROUTES.team,       icon: Users,           permission: 'teams.manage',    matchPrefix: true, badgeKey: 'team' },
     { name: 'Counselor Diaries', href: ADMIN_ROUTES.diary,      icon: BookOpen,        permission: 'analytics.view',  matchPrefix: true },
   ]
@@ -78,6 +79,7 @@ export function RoleSidebar({
   const proNav: NavItem[] = [
     { name: 'Dashboard',         href: PRO_ROUTES.overview,          icon: LayoutDashboard, matchPrefix: false },
     { name: 'Leads',             href: PRO_ROUTES.leads,             icon: Wallet,          permission: 'leads.view',      matchPrefix: true },
+    { name: 'QR Leads',          href: PRO_ROUTES.qrLeads,           icon: QrCode,          matchPrefix: true },
     { name: 'Reassigned Leads',  href: PRO_ROUTES.reassignedLeads,   icon: UserCheck,       permission: 'leads.receive',   matchPrefix: true },
     { name: 'Import Leads',      href: PRO_ROUTES.import,            icon: Import,          permission: 'import.leads',    matchPrefix: true },
     { name: 'Analytics',         href: PRO_ROUTES.analytics,         icon: LineChart,       matchPrefix: true },

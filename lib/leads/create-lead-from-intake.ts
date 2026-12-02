@@ -35,6 +35,8 @@ export interface CreateLeadFromIntakeOptions {
   createdBy?: string | null
   assignedTo?: string | null
   officeId?: string | null
+  formId?: string | null
+  rawData?: Record<string, unknown> | null
   source?: string | null
   defaultSubStatusId?: string | null
   defaultClosedAction?: string | null
@@ -237,6 +239,8 @@ async function createInTransaction(
             source: opts.source?.trim() || 'manual',
             assignedTo: opts.assignedTo ?? null,
             officeId: opts.officeId ?? null,
+            formId: opts.formId ?? null,
+            rawData: opts.rawData ?? null,
             dealValue: input.dealValue?.toString() ?? null,
             dealCurrency: input.dealCurrency ?? 'USD',
             intakeMonth: input.intakeMonth ?? null,

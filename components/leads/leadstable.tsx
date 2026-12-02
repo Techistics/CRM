@@ -5,6 +5,12 @@ import { Loader2 } from 'lucide-react'
 
 import { Checkbox } from '@/components/ui/checkbox'
 import { getStageInfo } from '@/constants/pipeline-stages'
+import {
+  CampaignOfficeBadges,
+  LeadAssigneeCell,
+  LeadStageBadge,
+  LeadStatusBadge,
+} from '@/components/leads/LeadTableCells'
 
 import { cn } from '@/lib/utils'
 import { LeadRow } from '@/types/LeadsDashboard'
@@ -79,12 +85,11 @@ const LeadTableRow = memo(function LeadTableRow({
       </td>
       <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{lead.contactNumber ?? '—'}</td>
       <td className="hidden px-4 py-3 text-sm text-slate-600 dark:text-slate-400 md:table-cell">
-        {lead.campaignName ? (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-violet-50 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-700/50">
-            <span className="h-1.5 w-1.5 rounded-full bg-violet-500 flex-shrink-0" />
-            {lead.campaignName}
-          </span>
-        ) : '—'}
+        <CampaignOfficeBadges
+          campaignName={lead.campaignName}
+          officeName={lead.officeName ?? null}
+          source={lead.source}
+        />
       </td>
       <td className="hidden px-4 py-3 text-sm text-slate-600 dark:text-slate-400 lg:table-cell">
         <div className="max-w-[200px] truncate" title={lead.latestLog ?? ''}>
@@ -104,35 +109,14 @@ const LeadTableRow = memo(function LeadTableRow({
         )}
       </td>
       <td className="px-4 py-3">
-        {lead.subStatusType === 'closed_lost' ? (
-          <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
-            Closed
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            In Progress
-          </span>
-        )}
+        <LeadStatusBadge subStatusType={lead.subStatusType} />
       </td>
       <td className="px-4 py-3">
-        <span className={`text-xs px-2.5 py-1 rounded-full border ${stageInfo.badgeClasses} font-medium tracking-wide`}>
-          {stageInfo.label}
-        </span>
+        <LeadStageBadge stage={lead.stage} stageInfo={stageInfo} />
       </td>
 
       <td className="hidden px-4 py-3 sm:table-cell">
-        {lead.assignedTo ? (
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-full bg-brand-light text-brand flex items-center justify-center font-semibold text-xs">
-              {(assigneeName ?? 'U').charAt(0).toUpperCase()}
-            </div>
-            <span className="text-sm text-slate-700 dark:text-slate-300">{assigneeName ?? 'Unknown'}</span>
-          </div>
-        ) : (
-          <span className="text-sm text-slate-400 italic">Unassigned</span>
-        )}
+        <LeadAssigneeCell assignedTo={lead.assignedTo} assigneeName={assigneeName} />
       </td>
     </tr>
   )

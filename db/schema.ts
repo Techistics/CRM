@@ -14,6 +14,7 @@ import {
   primaryKey,
 } from 'drizzle-orm/pg-core'
 import { relations } from 'drizzle-orm'
+import type { FormFieldDefinition } from '@/lib/forms/field-definition'
 
 // ─── Tenants (workspaces) ─────────────────────────────────────
 export const tenants = pgTable('tenants', {
@@ -75,6 +76,10 @@ export const forms = pgTable('forms', {
     .notNull(),
   slug: text('slug').notNull().unique(),
   name: text('name').notNull(),
+  fields: jsonb('fields').$type<FormFieldDefinition[]>(),
+  assignmentMode: text('assignment_mode', { enum: ['inbox', 'office'] })
+    .notNull()
+    .default('office'),
   isActive: boolean('is_active').notNull().default(true),
   createdBy: uuid('created_by').references(() => users.id, {
     onDelete: 'set null',
@@ -241,6 +246,9 @@ export const leads = pgTable('leads', {
     onDelete: 'set null',
   }),
   officeId: uuid('office_id').references(() => offices.id, {
+    onDelete: 'set null',
+  }),
+  formId: uuid('form_id').references(() => forms.id, {
     onDelete: 'set null',
   }),
   createdBy: uuid('created_by').references(() => users.id),
@@ -420,7 +428,7 @@ export const notifications = pgTable('notifications', {
   title: text('title').notNull(),
   body: text('body').notNull(),
   type: text('type', {
-    enum: ['lead_assigned', 'stage_changed', 'note_added', 'stale_lead'],
+    enum: ['lead_assigned', 'stage_changed', 'note_added', 'stale_lead', 'form_lead_received'],
   }).notNull(),
   leadId: uuid('lead_id').references(() => leads.id, { onDelete: 'cascade' }),
   read: boolean('read').default(false),

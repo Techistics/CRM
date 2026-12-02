@@ -21,6 +21,7 @@ import { CURRENCIES } from '@/constants/lead-options'
 import type { ActivityRow } from '@/types/leads'
 import SubStatusCustomFieldsForm from '@/components/leads/SubStatusCustomFieldsForm'
 import { ApplicationTab } from '@/components/leads/ApplicationTab'
+import { FormAnswers } from '@/components/forms/FormAnswers'
 import {
   areCustomFieldsComplete,
   normalizeCustomFields,
@@ -493,6 +494,7 @@ export default function ProLeadDetailClient({
                   ))}
                 </div>
               </div>
+              <FormAnswers answers={lead.rawData} />
               {/* Edit Lead Fields card */}
               <div className={`bg-white border border-slate-200 rounded-xl p-5 shadow-crm-sm dark:bg-[#0f172a] dark:border-slate-700`}>
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-4 flex items-center gap-2">

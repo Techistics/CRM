@@ -185,6 +185,8 @@ export default function TeamManagementClient({
 
   async function saveEdit() {
     if (!editId) return
+    const resolvedEditCustomRoleId =
+      editRole === 'PRO' && editCustomRoleId !== 'none' ? editCustomRoleId : null
     setBusyId(editId)
     const data = await apiCall(async () => {
       const res = await fetch(`/api/admin/team-members/${editId}`, {
@@ -193,7 +195,7 @@ export default function TeamManagementClient({
         body: JSON.stringify({
           role: editRole,
           ...((isAdmin || canManageTeam) ? { email: editEmail.trim() } : {}),
-          customRoleId: editCustomRoleId === 'none' ? null : editCustomRoleId,
+          customRoleId: resolvedEditCustomRoleId,
         }),
       })
       return res.json()
@@ -205,7 +207,7 @@ export default function TeamManagementClient({
     if (!data) return
 
     setMembers((prev) =>
-      prev.map((m) => (m.id === editId ? { ...m, role: editRole, customRoleId: editCustomRoleId === 'none' ? null : editCustomRoleId } : m)),
+      prev.map((m) => (m.id === editId ? { ...m, role: editRole, customRoleId: resolvedEditCustomRoleId } : m)),
     )
     setEditOpen(false)
     router.refresh()
@@ -568,7 +570,11 @@ export default function TeamManagementClient({
             )}
             {isAdmin && (
               <>
-                <Select value={editRole} onValueChange={(v) => setEditRole(v as TeamRole)}>
+                <Select value={editRole} onValueChange={(v) => {
+                  const nextRole = v as TeamRole
+                  setEditRole(nextRole)
+                  if (nextRole === 'ADMIN') setEditCustomRoleId('none')
+                }}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>

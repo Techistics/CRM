@@ -4,6 +4,7 @@ export type LeadRow = {
   email: string | null
   contactNumber: string | null
   city: string | null
+  source: string | null
   stage: string | null
   lastContactedAt: string | null
   createdAt: string
@@ -12,6 +13,7 @@ export type LeadRow = {
   latestLog: string | null
   assignedTo: string | null
   campaignName: string | null
+  officeName?: string | null
   displayId?: string | null
   tags: { id: string; name: string; color: string }[]
   applicationCount?: number

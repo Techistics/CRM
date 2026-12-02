@@ -5,6 +5,7 @@
 export const PRO_ROUTES = {
   overview: '/pro/overview',
   leads: '/pro/leads',
+  qrLeads: '/pro/qr-leads',
   kanban: '/pro/kanban',
   reassignedLeads: '/pro/reassigned-leads',
   settings: '/pro/settings',

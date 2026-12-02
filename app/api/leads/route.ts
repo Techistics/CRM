@@ -4,7 +4,7 @@ import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql }
 
 import { DEFAULT_LEAD_COUNTRY } from '@/constants/lead-defaults'
 import { db } from '@/db'
-import { leads, leadTagAssignments, leadTags, leadStageAssignments, leadRevenues, pipelineSubStatuses, csvImports } from '@/db/schema'
+import { leads, leadTagAssignments, leadTags, leadStageAssignments, leadRevenues, pipelineSubStatuses, csvImports, offices } from '@/db/schema'
 import { leadsVisibleWhere } from '@/lib/leads-scope'
 import { leadStatusWhere } from '@/lib/lead-status'
 import { toMemberScope } from '@/lib/member-scope'
@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
     const q = (url.searchParams.get('q') ?? url.searchParams.get('search') ?? '').trim()
     const tagsParam = url.searchParams.get('tags')
     const assignedTo = url.searchParams.get('assignedTo')?.trim()
-    const stage = url.searchParams.get('stage')?.trim()
+    const stages = url.searchParams.get('stage')?.split(',').map((value) => value.trim()).filter(Boolean) ?? []
     const subStatusType = url.searchParams.get('subStatusType')?.trim()
     const subStatusId = url.searchParams.get('subStatusId')?.trim()
     const idsOnly = url.searchParams.get('idsOnly') === 'true'
@@ -149,12 +149,14 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    if (stage) {
-      conditions.push(eq(leads.primaryStage, stage))
+    if (stages.length === 1) {
+      conditions.push(eq(leads.primaryStage, stages[0]))
+    } else if (stages.length > 1) {
+      conditions.push(inArray(leads.primaryStage, stages))
     }
 
     if (subStatusType === 'in_progress' || subStatusType === 'closed_lost') {
-      conditions.push(leadStatusWhere(ctx.tenant.id, subStatusType, stage))
+      conditions.push(leadStatusWhere(ctx.tenant.id, subStatusType, stages.length === 1 ? stages[0] : null))
     }
 
     if (subStatusId) {
@@ -316,6 +318,7 @@ export async function GET(req: NextRequest) {
       stage: leads.primaryStage,
       lastContactedAt: leads.lastContactedAt,
       assignedTo: leads.assignedTo,
+      officeName: offices.name,
       createdBy: leads.createdBy,
       dealValue: leads.dealValue,
       dealCurrency: leads.dealCurrency,
@@ -361,6 +364,10 @@ export async function GET(req: NextRequest) {
           csvImports,
           and(eq(csvImports.id, leads.csvImportId), eq(csvImports.tenantId, ctx.tenant.id)),
         )
+        .leftJoin(
+          offices,
+          and(eq(offices.id, leads.officeId), eq(offices.tenantId, ctx.tenant.id)),
+        )
         .where(where)
         .orderBy(desc(leads.updatedAt))
         .limit(pageSize)
@@ -386,6 +393,10 @@ export async function GET(req: NextRequest) {
       .leftJoin(
         csvImports,
         and(eq(csvImports.id, leads.csvImportId), eq(csvImports.tenantId, ctx.tenant.id)),
+      )
+      .leftJoin(
+        offices,
+        and(eq(offices.id, leads.officeId), eq(offices.tenantId, ctx.tenant.id)),
       )
       .where(where)
       .orderBy(desc(leads.updatedAt))
@@ -541,7 +552,7 @@ export async function POST(req: NextRequest) {
           country: data.country?.trim() || DEFAULT_LEAD_COUNTRY,
           lastQualification: data.notes || data.lastQualification?.trim() || null,
           grades: data.grades?.trim() || null,
-          source: data.source?.trim() || 'manual',
+          source: data.source?.trim() || (ctx.role === 'PRO' ? 'Walk-in' : 'manual'),
           assignedTo: ctx.role !== 'ADMIN' ? ctx.dbUserId : (data.assignedTo ?? null),
           dealValue: canEditPayments(ctx.role, ctx.permissions)
             ? data.dealValue?.toString() ?? null

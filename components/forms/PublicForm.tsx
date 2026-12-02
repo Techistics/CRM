@@ -3,7 +3,6 @@
 import { useState, type CSSProperties } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
-import { z } from 'zod'
 import { Check, Loader2 } from 'lucide-react'
 
 import {
@@ -17,6 +16,7 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
   SelectContent,
@@ -24,25 +24,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { publicFormSchema } from '@/lib/forms/public-form-schema'
+import {
+  createFormSubmissionSchema,
+  type FormFieldDefinition,
+} from '@/lib/forms/field-definition'
 
-const englishTests = ['IELTS', 'PTE', 'Other', 'Not yet taken'] as const
-const formSchema = publicFormSchema.extend({
-  email: z.string().trim().email('Enter a valid email address').max(254).or(z.literal('')).optional(),
-  website: z.string().max(500).optional(),
-  contactNumber: z
-    .string()
-    .trim()
-    .min(7, 'Enter a valid phone number')
-    .max(20, 'Enter a valid phone number')
-    .regex(/^[+\d\s().-]+$/, 'Enter a valid phone number')
-    .refine((value) => value.replace(/\D/g, '').length >= 7, 'Enter a valid phone number'),
-  intakeYear: z.number().int().min(new Date().getFullYear()).max(new Date().getFullYear() + 3),
-  englishTest: z.enum(englishTests),
-})
-
-type FormValues = z.infer<typeof formSchema>
-
+type FormValues = Record<string, unknown>
 type Office = { id: string; name: string }
 
 const publicFormTheme = {
@@ -82,32 +69,58 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function getDefaultValues(fields: FormFieldDefinition[]): FormValues {
+  const currentYear = new Date().getFullYear()
+  return {
+    ...Object.fromEntries(fields.map((field) => [
+      field.key,
+      field.mapsTo === 'intakeYear' && field.type === 'number' ? currentYear : '',
+    ])),
+    website: '',
+  }
+}
+
+function asString(value: unknown): string {
+  return value == null ? '' : String(value)
+}
+
+function getFieldPlaceholder(field: FormFieldDefinition): string | undefined {
+  switch (field.mapsTo) {
+    case 'fullName':
+      return 'Your full name'
+    case 'contactNumber':
+      return 'Your phone number'
+    case 'email':
+      return 'you@example.com'
+    case 'lastQualification':
+      return "e.g. Intermediate, A-levels, Bachelor's"
+    case 'programOfInterest':
+      return 'What would you like to study?'
+    case 'destinationCountry':
+      return 'Where would you like to study?'
+    default:
+      return undefined
+  }
+}
+
 export function PublicForm({
   tenantName,
   offices,
+  fields,
   slug,
 }: {
   tenantName: string
   offices: Office[]
+  fields: FormFieldDefinition[]
   slug: string
 }) {
   const [complete, setComplete] = useState(false)
   const [responseError, setResponseError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const formSchema = createFormSubmissionSchema(fields)
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
-      fullName: '',
-      contactNumber: '',
-      email: '',
-      lastQualification: '',
-      intakeYear: new Date().getFullYear(),
-      programOfInterest: '',
-      destinationCountry: '',
-      englishTest: undefined,
-      officeId: '',
-      website: '',
-    },
+    defaultValues: getDefaultValues(fields),
   })
 
   async function onSubmit(values: FormValues) {
@@ -164,10 +177,7 @@ export function PublicForm({
           }
         }
         if (!hasFieldErrors) {
-          form.setError('officeId', {
-            type: 'server',
-            message: 'Please choose an available office and try again.',
-          })
+          setResponseError('Please check your answers and choose an available office.')
         }
         return
       }
@@ -209,148 +219,127 @@ export function PublicForm({
             className="space-y-5 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-7"
             noValidate
           >
-            <FormField
-              control={form.control}
-              name="fullName"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-sm font-medium text-slate-900">Full name*</FormLabel>
-                  <FormControl>
-                    <Input className={publicInputClassName} autoComplete="name" placeholder="Your full name" {...field} />
-                  </FormControl>
-                  <FormMessage className="text-red-700" />
-                </FormItem>
-              )}
-            />
+            {fields.map((definition) => (
+              <FormField
+                key={definition.key}
+                control={form.control}
+                name={definition.key}
+                render={({ field }) => {
+                  const value = asString(field.value)
+                  const isYearSelect =
+                    definition.type === 'number' && definition.mapsTo === 'intakeYear'
+                  const isOffice = definition.key === 'office'
+                  const isSelect = isOffice || definition.type === 'dropdown' || isYearSelect
 
-            <FormField
-              control={form.control}
-              name="contactNumber"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-sm font-medium text-slate-900">Contact number*</FormLabel>
-                  <FormControl>
-                    <Input className={publicInputClassName} type="tel" autoComplete="tel" inputMode="tel" placeholder="Your phone number" {...field} />
-                  </FormControl>
-                  <FormMessage className="text-red-700" />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-sm font-medium text-slate-900">Email <span className="font-normal text-slate-500">(optional)</span></FormLabel>
-                  <FormControl>
-                    <Input className={publicInputClassName} type="email" autoComplete="email" placeholder="you@example.com" {...field} value={field.value ?? ''} />
-                  </FormControl>
-                  <FormMessage className="text-red-700" />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="lastQualification"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-sm font-medium text-slate-900">Last qualification*</FormLabel>
-                  <FormControl>
-                    <Input className={publicInputClassName} placeholder="e.g. Intermediate, A-levels, Bachelor&apos;s" {...field} />
-                  </FormControl>
-                  <FormMessage className="text-red-700" />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="intakeYear"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-sm font-medium text-slate-900">Intake year*</FormLabel>
-                  <Select value={String(field.value ?? '')} onValueChange={(value) => field.onChange(Number(value))}>
-                    <FormControl>
-                      <SelectTrigger className={publicSelectTriggerClassName}><SelectValue placeholder="Choose an intake year" /></SelectTrigger>
-                    </FormControl>
-                    <SelectContent className={publicSelectContentClassName}>
-                      {getIntakeYears().map((year) => (
-                        <SelectItem className={publicSelectItemClassName} key={year} value={String(year)}>{year}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage className="text-red-700" />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="programOfInterest"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-sm font-medium text-slate-900">Program of interest*</FormLabel>
-                  <FormControl>
-                    <Input className={publicInputClassName} placeholder="What would you like to study?" {...field} />
-                  </FormControl>
-                  <FormMessage className="text-red-700" />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="destinationCountry"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-sm font-medium text-slate-900">Destination country*</FormLabel>
-                  <FormControl>
-                    <Input className={publicInputClassName} placeholder="Where would you like to study?" {...field} />
-                  </FormControl>
-                  <FormMessage className="text-red-700" />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="englishTest"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-sm font-medium text-slate-900">English test*</FormLabel>
-                  <Select value={field.value ?? ''} onValueChange={field.onChange}>
-                    <FormControl>
-                      <SelectTrigger className={publicSelectTriggerClassName}><SelectValue placeholder="Choose an option" /></SelectTrigger>
-                    </FormControl>
-                    <SelectContent className={publicSelectContentClassName}>
-                      {englishTests.map((test) => <SelectItem className={publicSelectItemClassName} key={test} value={test}>{test}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage className="text-red-700" />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="officeId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-sm font-medium text-slate-900">Office*</FormLabel>
-                  <Select value={field.value ?? ''} onValueChange={field.onChange} disabled={!offices.length}>
-                    <FormControl>
-                      <SelectTrigger className={publicSelectTriggerClassName}><SelectValue placeholder={offices.length ? 'Choose an office' : 'No offices available'} /></SelectTrigger>
-                    </FormControl>
-                    <SelectContent className={publicSelectContentClassName}>
-                      {offices.map((office) => <SelectItem className={publicSelectItemClassName} key={office.id} value={office.id}>{office.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage className="text-red-700" />
-                </FormItem>
-              )}
-            />
+                  return (
+                    <FormItem>
+                      <FormLabel className="text-sm font-medium text-slate-900">
+                        {definition.label}
+                        {definition.required
+                          ? '*'
+                          : <span className="font-normal text-slate-500"> (optional)</span>}
+                      </FormLabel>
+                      {isSelect ? (
+                        <Select
+                          value={value}
+                          onValueChange={(selected) => field.onChange(isYearSelect ? Number(selected) : selected)}
+                          disabled={isOffice && !offices.length}
+                        >
+                          <FormControl>
+                            <SelectTrigger className={publicSelectTriggerClassName}>
+                              <SelectValue
+                                placeholder={
+                                  isOffice
+                                    ? offices.length ? 'Choose an office' : 'No offices available'
+                                      : isYearSelect
+                                        ? 'Choose an intake year'
+                                        : definition.mapsTo === 'englishTest'
+                                          ? 'Choose an option'
+                                          : `Choose ${definition.label.toLowerCase()}`
+                                }
+                              />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent className={publicSelectContentClassName}>
+                            {(isOffice
+                              ? offices.map((office) => ({ value: office.id, label: office.name }))
+                              : isYearSelect
+                                ? getIntakeYears().map((year) => ({ value: String(year), label: String(year) }))
+                                : (definition.options ?? []).map((option) => ({ value: option, label: option }))
+                            ).map((option) => (
+                              <SelectItem
+                                className={publicSelectItemClassName}
+                                key={option.value}
+                                value={option.value}
+                              >
+                                {option.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <FormControl>
+                          {definition.type === 'textarea' ? (
+                            <Textarea
+                              className="min-h-24 rounded-md border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus-visible:border-[#0DA2E7] focus-visible:ring-[#0DA2E7]"
+                              name={field.name}
+                              ref={field.ref}
+                              onBlur={field.onBlur}
+                              onChange={field.onChange}
+                              value={value}
+                              maxLength={2000}
+                            />
+                          ) : (
+                            <Input
+                              className={publicInputClassName}
+                              name={field.name}
+                              ref={field.ref}
+                              onBlur={field.onBlur}
+                              onChange={(event) => {
+                                field.onChange(
+                                  definition.type === 'number'
+                                    ? event.target.value === '' ? '' : Number(event.target.value)
+                                    : event.target.value,
+                                )
+                              }}
+                              value={value}
+                              type={
+                                definition.type === 'number' || definition.type === 'date'
+                                  ? definition.type
+                                  : definition.type === 'email'
+                                    ? 'email'
+                                    : definition.type === 'phone'
+                                      ? 'tel'
+                                      : 'text'
+                              }
+                              autoComplete={
+                                definition.mapsTo === 'fullName'
+                                  ? 'name'
+                                  : definition.mapsTo === 'contactNumber'
+                                    ? 'tel'
+                                    : definition.mapsTo === 'email'
+                                      ? 'email'
+                                      : undefined
+                              }
+                              inputMode={definition.type === 'phone' ? 'tel' : undefined}
+                              placeholder={getFieldPlaceholder(definition)}
+                              maxLength={
+                                definition.type === 'email'
+                                  ? 254
+                                  : definition.type === 'phone'
+                                    ? 30
+                                    : 500
+                              }
+                            />
+                          )}
+                        </FormControl>
+                      )}
+                      <FormMessage className="text-red-700" />
+                    </FormItem>
+                  )
+                }}
+              />
+            ))}
 
             <div className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden" aria-hidden="true">
               <label htmlFor="website">Website</label>

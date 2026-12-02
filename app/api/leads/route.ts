@@ -31,6 +31,7 @@ export async function GET(req: NextRequest) {
     const q = (url.searchParams.get('q') ?? url.searchParams.get('search') ?? '').trim()
     const tagsParam = url.searchParams.get('tags')
     const assignedTo = url.searchParams.get('assignedTo')?.trim()
+    const source = url.searchParams.get('source')?.trim()
     const stages = url.searchParams.get('stage')?.split(',').map((value) => value.trim()).filter(Boolean) ?? []
     const subStatusType = url.searchParams.get('subStatusType')?.trim()
     const subStatusId = url.searchParams.get('subStatusId')?.trim()
@@ -147,6 +148,13 @@ export async function GET(req: NextRequest) {
       } else {
         conditions.push(eq(leads.assignedTo, assignedTo))
       }
+    }
+
+    if (source) {
+      const normalizedSource = source.toLowerCase().replace(/[^a-z0-9]/g, '')
+      conditions.push(
+        sql`regexp_replace(lower(coalesce(${leads.source}, '')), '[^a-z0-9]', '', 'g') = ${normalizedSource}`,
+      )
     }
 
     if (stages.length === 1) {

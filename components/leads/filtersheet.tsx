@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { TagFilter } from '@/components/leads/TagFilter'
 import { MonthYearSelect } from '@/components/leads/Monthyearselect'
 import { cn } from '@/lib/utils'
+import { SOURCES } from '@/constants/lead-options'
 import {
   SubStatusRow,
   SubStatusType,
@@ -54,6 +55,7 @@ export function FilterSheet({
     subStatusId: searchParams.get('subStatusId'),
     closedAction: searchParams.get('closedAction'),
     assignedTo: searchParams.get('assignedTo'),
+    source: searchParams.get('source'),
     campaignName: searchParams.get('campaignName'),
     appUniversityName: searchParams.get('appUniversityName'),
     appCourseName: searchParams.get('appCourseName'),
@@ -195,6 +197,7 @@ export function FilterSheet({
     setOrDelete('subStatusId', selectedStages.length === 1 && pendingFilters.subStatusType ? pendingFilters.subStatusId : null)
     setOrDelete('closedAction', pendingFilters.closedAction)
     setOrDelete('assignedTo', pendingFilters.assignedTo && pendingFilters.assignedTo !== 'all' ? pendingFilters.assignedTo : null)
+    setOrDelete('source', pendingFilters.source)
     setOrDelete('campaignName', pendingFilters.campaignName)
     setOrDelete('importFileName', pendingFilters.importFileName)
     setOrDelete('appUniversityName', pendingFilters.appUniversityName)
@@ -419,6 +422,22 @@ export function FilterSheet({
                   onMonthChange={(v) => patch({ leadIntakeMonth: v })}
                   onYearChange={(v) => patch({ leadIntakeYear: v })}
                 />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className={FIELD_LABEL_CLASS}>Lead Source</Label>
+                <Select
+                  value={pendingFilters.source ?? 'all'}
+                  onValueChange={(val) => patch({ source: val === 'all' ? null : val })}
+                >
+                  <SelectTrigger className={FIELD_TRIGGER_CLASS}><SelectValue placeholder="Any Source" /></SelectTrigger>
+                  <SelectContent className={DROPDOWN_SCROLL_CLASS}>
+                    <SelectItem value="all">Any Source</SelectItem>
+                    {SOURCES.map((source) => (
+                      <SelectItem key={source} value={source}>{source}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">

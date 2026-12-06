@@ -337,6 +337,7 @@ export function FilterSheet({
     setOrDelete('closedAction', multiSelect ? null : pendingFilters.closedAction)
     setOrDelete('assignedTo', pendingFilters.assignedTo && pendingFilters.assignedTo !== 'all' ? pendingFilters.assignedTo : null)
     setOrDelete('source', pendingFilters.source)
+    setOrDelete('source', pendingFilters.source)
     setOrDelete('campaignName', pendingFilters.campaignName)
     setOrDelete('importFileName', pendingFilters.importFileName)
     setOrDelete('office', pendingFilters.office)

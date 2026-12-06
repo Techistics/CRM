@@ -14,10 +14,12 @@ export type LeadRow = {
   assignedTo: string | null
   campaignName: string | null
   officeName?: string | null
+  subStatusLabel?: string | null
   displayId?: string | null
   tags: { id: string; name: string; color: string }[]
   applicationCount?: number
   subStatusType?: string | null
+  closedAction?: string | null
 }
 
 export type Agent = {

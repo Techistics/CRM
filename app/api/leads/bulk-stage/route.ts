@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
         stage,
         pipeline.stages,
         parsed.data.deadReason,
-        { allowBackward: canMovePipelineBackward(ctx.permissions ?? []) },
+        { allowBackward: canMovePipelineBackward(ctx.role) },
       )
       if (!validation.valid) {
         return errorResponse(`Lead ${lead.id}: ${validation.error}`, 'INVALID_TRANSITION', 400)

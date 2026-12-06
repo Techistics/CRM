@@ -6,7 +6,7 @@ import { DEFAULT_LEAD_COUNTRY } from '@/constants/lead-defaults'
 import { db } from '@/db'
 import { leads, leadTagAssignments, leadTags, leadStageAssignments, leadRevenues, pipelineSubStatuses, csvImports, offices } from '@/db/schema'
 import { leadsVisibleWhere } from '@/lib/leads-scope'
-import { leadStatusWhere } from '@/lib/lead-status'
+import { leadStatusWhere, type LeadStatusFilter } from '@/lib/lead-status'
 import { toMemberScope } from '@/lib/member-scope'
 import { requirePermissionApi } from '@/lib/tenant-api'
 import { leadCreateBodySchema } from '@/lib/validators/lead'
@@ -15,6 +15,61 @@ import { getTenantPipeline } from '@/lib/pipeline/config'
 import { DEFAULT_SUB_STATUSES } from '@/constants/sub-status-defaults'
 import { rateLimit } from '@/lib/rate-limit'
 import { stripDealFieldsFromList, canEditPayments } from '@/lib/leads/deal-access'
+import { z } from 'zod'
+
+const csvFilter = (itemSchema: z.ZodType<string>) =>
+  z.string().max(4096).transform((value, ctx): string[] => {
+    const values = value.split(',').map((item) => item.trim()).filter(Boolean)
+    if (values.length > 50) {
+      ctx.addIssue({ code: 'custom', message: 'A filter can contain at most 50 values' })
+    }
+
+    const parsedValues = values.flatMap((item, index) => {
+      const parsed = itemSchema.safeParse(item)
+      if (!parsed.success) {
+        ctx.addIssue({ code: 'custom', message: 'Invalid filter value', path: [index] })
+        return []
+      }
+      return [parsed.data]
+    })
+    return Array.from(new Set(parsedValues))
+  }).optional()
+
+const uuidOrUnassigned = z.union([z.string().uuid(), z.literal('unassigned')])
+const subStatusSelection = z.string()
+  .max(140)
+  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:::.{1,100})?$/i)
+
+const parseIntakeFilter = (value: string | null, min: number, max: number) => {
+  if (!value) return []
+
+  const parsed = value.split(',').flatMap((item) => {
+    const trimmed = item.trim()
+    if (!/^[+-]?\d+$/.test(trimmed)) return []
+
+    const number = Number.parseInt(trimmed, 10)
+    return number >= min && number <= max ? [number] : []
+  })
+
+  return Array.from(new Set(parsed)).slice(0, 24)
+}
+
+const leadsFilterQuerySchema = z.object({
+  stage: csvFilter(z.string().min(1).max(64)),
+  subStatusType: csvFilter(z.enum(['in_progress', 'closed_lost'])),
+  subStatusId: csvFilter(subStatusSelection),
+  closedAction: z.string().max(100).optional(),
+  assignedTo: csvFilter(uuidOrUnassigned),
+  source: csvFilter(z.string().min(1).max(100)),
+  tags: csvFilter(z.string().uuid()),
+  campaignName: csvFilter(z.string().min(1).max(200)),
+  importFileName: csvFilter(z.string().min(1).max(200)),
+  office: csvFilter(uuidOrUnassigned),
+  country: csvFilter(z.string().min(1).max(100)),
+  appSource: csvFilter(z.enum(['direct_uni', 'partner_portal'])),
+  appStatus: csvFilter(z.enum(['tag', 'new_application', 'intake'])),
+  hasApplications: csvFilter(z.enum(['yes', 'no'])),
+}).strict()
 
 export async function GET(req: NextRequest) {
   return withApiErrorHandling(async () => {
@@ -29,14 +84,64 @@ export async function GET(req: NextRequest) {
 
     const url = new URL(req.url)
     const q = (url.searchParams.get('q') ?? url.searchParams.get('search') ?? '').trim()
-    const tagsParam = url.searchParams.get('tags')
-    const assignedTo = url.searchParams.get('assignedTo')?.trim()
-    const source = url.searchParams.get('source')?.trim()
-    const stages = url.searchParams.get('stage')?.split(',').map((value) => value.trim()).filter(Boolean) ?? []
-    const subStatusType = url.searchParams.get('subStatusType')?.trim()
-    const subStatusId = url.searchParams.get('subStatusId')?.trim()
+    const filterQuery = leadsFilterQuerySchema.safeParse({
+      stage: url.searchParams.get('stage') ?? undefined,
+      subStatusType: url.searchParams.get('subStatusType') ?? undefined,
+      subStatusId: url.searchParams.get('subStatusId') ?? undefined,
+      closedAction: url.searchParams.get('closedAction') ?? undefined,
+      assignedTo: url.searchParams.get('assignedTo') ?? undefined,
+      source: url.searchParams.get('source') ?? undefined,
+      tags: url.searchParams.get('tags') ?? undefined,
+      campaignName: url.searchParams.get('campaignName') ?? undefined,
+      importFileName: url.searchParams.get('importFileName') ?? undefined,
+      office: url.searchParams.get('office') ?? undefined,
+      country: url.searchParams.get('country') ?? undefined,
+      appSource: url.searchParams.get('appSource') ?? undefined,
+      appStatus: url.searchParams.get('appStatus') ?? undefined,
+      hasApplications: url.searchParams.get('hasApplications') ?? undefined,
+    })
+    if (!filterQuery.success) {
+      return errorResponse('Invalid filter query', 'VALIDATION_ERROR', 400)
+    }
+    const filters = filterQuery.data
+    const stages = filters.stage ?? []
+    const subStatusTypes = (filters.subStatusType ?? []) as LeadStatusFilter[]
+    const subStatusSelections = filters.subStatusId ?? []
+    const assignedToValues = filters.assignedTo ?? []
+    const sourceValues = filters.source ?? []
+    const tagIds = filters.tags ?? []
+    const campaignNames = filters.campaignName ?? []
+    const importFileNames = filters.importFileName ?? []
+    const officeIds = filters.office ?? []
+    const countries = filters.country ?? []
+    const appSources = filters.appSource ?? []
+    const appStatuses = filters.appStatus ?? []
+    const applicationValues = filters.hasApplications ?? []
     const idsOnly = url.searchParams.get('idsOnly') === 'true'
     const optionType = url.searchParams.get('optionType')
+
+    if (optionType === 'office') {
+      const rows = await db
+        .select({ id: offices.id, name: offices.name })
+        .from(offices)
+        .where(eq(offices.tenantId, ctx.tenant.id))
+        .orderBy(asc(offices.sortOrder), asc(offices.name))
+      return successResponse({ values: rows })
+    }
+
+    if (optionType === 'country-name') {
+      const rows = await db
+        .selectDistinct({ value: leads.country })
+        .from(leads)
+        .where(and(
+          eq(leads.tenantId, ctx.tenant.id),
+          isNull(leads.deletedAt),
+          isNotNull(leads.country),
+          sql`trim(${leads.country}) <> ''`,
+        ))
+        .orderBy(asc(leads.country))
+      return successResponse({ values: rows.map((row) => row.value).filter((value): value is string => value !== null) })
+    }
 
     if (optionType === 'campaign-name' || optionType === 'file-name') {
       const column = optionType === 'campaign-name' ? csvImports.campaignName : csvImports.fileName
@@ -87,32 +192,25 @@ export async function GET(req: NextRequest) {
     // ── Application filters ───────────────────────────────────
     const appUniversityName = url.searchParams.get('appUniversityName')?.trim()
     const appCourseName = url.searchParams.get('appCourseName')?.trim()
-    const appSource = url.searchParams.get('appSource')?.trim() as 'direct_uni' | 'partner_portal' | undefined | null
-    const appStatus = url.searchParams.get('appStatus')?.trim() as 'tag' | 'new_application' | 'intake' | undefined | null
-    const appIntakeMonthRaw = url.searchParams.get('appIntakeMonth')?.trim()
-    const appIntakeYearRaw = url.searchParams.get('appIntakeYear')?.trim()
-    const appIntakeMonth = appIntakeMonthRaw ? parseInt(appIntakeMonthRaw, 10) : null
-    const appIntakeYear = appIntakeYearRaw ? parseInt(appIntakeYearRaw, 10) : null
-    const hasApplications = url.searchParams.get('hasApplications')?.trim()
+    const appSource = appSources
+    const appStatus = appStatuses
+    const appIntakeMonths = parseIntakeFilter(url.searchParams.get('appIntakeMonth'), 1, 12)
+    const appIntakeYears = parseIntakeFilter(url.searchParams.get('appIntakeYear'), 2000, 2100)
+    const hasApplications = applicationValues
 
     // ── Lead intake filters ────────────────────────────────────
-    const leadIntakeMonthRaw = url.searchParams.get('leadIntakeMonth')?.trim()
-    const leadIntakeYearRaw = url.searchParams.get('leadIntakeYear')?.trim()
-    const leadIntakeMonth = leadIntakeMonthRaw ? parseInt(leadIntakeMonthRaw, 10) : null
-    const leadIntakeYear = leadIntakeYearRaw ? parseInt(leadIntakeYearRaw, 10) : null
+    const leadIntakeMonths = parseIntakeFilter(url.searchParams.get('leadIntakeMonth'), 1, 12)
+    const leadIntakeYears = parseIntakeFilter(url.searchParams.get('leadIntakeYear'), 2000, 2100)
 
     // ── Revenue intake filters ─────────────────────────────────
-    const revIntakeMonthRaw = url.searchParams.get('revIntakeMonth')?.trim()
-    const revIntakeYearRaw = url.searchParams.get('revIntakeYear')?.trim()
-    const revIntakeMonth = revIntakeMonthRaw ? parseInt(revIntakeMonthRaw, 10) : null
-    const revIntakeYear = revIntakeYearRaw ? parseInt(revIntakeYearRaw, 10) : null
-
-    // ── Campaign & File Name filters ────────────────────────────────────────
-    const campaignName = url.searchParams.get('campaignName')
-    const importFileName = url.searchParams.get('importFileName')
+    const revIntakeMonths = parseIntakeFilter(url.searchParams.get('revIntakeMonth'), 1, 12)
+    const revIntakeYears = parseIntakeFilter(url.searchParams.get('revIntakeYear'), 2000, 2100)
 
     // Whether we need to join applications
-    const needsAppJoin = !!(appUniversityName || appCourseName || appSource || appStatus || appIntakeMonth || appIntakeYear)
+    const needsAppJoin = !!(
+      appUniversityName || appCourseName || appSource.length || appStatus.length
+      || appIntakeMonths.length || appIntakeYears.length
+    )
 
     const conditions = [leadsVisibleWhere(ctx.tenant.id, toMemberScope({ ...ctx, permissions: ctx.permissions ?? [] }))]
 
@@ -127,34 +225,26 @@ export async function GET(req: NextRequest) {
       )
     }
 
-    if (tagsParam) {
-      const tagIds = tagsParam.split(',').filter(Boolean)
-      if (tagIds.length > 0) {
-        // Strict AND logic: lead must have ALL selected tags
-        const subquery = db
-          .select({ leadId: leadTagAssignments.leadId })
-          .from(leadTagAssignments)
-          .where(inArray(leadTagAssignments.tagId, tagIds))
-          .groupBy(leadTagAssignments.leadId)
-          .having(sql`count(distinct ${leadTagAssignments.tagId}) = ${tagIds.length}`)
-
-        conditions.push(inArray(leads.id, subquery))
-      }
+    if (tagIds.length > 0) {
+      const subquery = db
+        .select({ leadId: leadTagAssignments.leadId })
+        .from(leadTagAssignments)
+        .where(inArray(leadTagAssignments.tagId, tagIds))
+        .groupBy(leadTagAssignments.leadId)
+      conditions.push(inArray(leads.id, subquery))
     }
 
-    if (assignedTo) {
-      if (assignedTo === 'unassigned') {
-        conditions.push(isNull(leads.assignedTo))
-      } else {
-        conditions.push(eq(leads.assignedTo, assignedTo))
-      }
+    if (assignedToValues.length > 0) {
+      conditions.push(or(...assignedToValues.map((value) =>
+        value === 'unassigned' ? isNull(leads.assignedTo) : eq(leads.assignedTo, value),
+      ))!)
     }
 
-    if (source) {
-      const normalizedSource = source.toLowerCase().replace(/[^a-z0-9]/g, '')
-      conditions.push(
-        sql`regexp_replace(lower(coalesce(${leads.source}, '')), '[^a-z0-9]', '', 'g') = ${normalizedSource}`,
-      )
+    if (sourceValues.length > 0) {
+      conditions.push(or(...sourceValues.map((source) => {
+        const normalizedSource = source.toLowerCase().replace(/[^a-z0-9]/g, '')
+        return sql`regexp_replace(lower(coalesce(${leads.source}, '')), '[^a-z0-9]', '', 'g') = ${normalizedSource}`
+      }))!)
     }
 
     if (stages.length === 1) {
@@ -163,17 +253,48 @@ export async function GET(req: NextRequest) {
       conditions.push(inArray(leads.primaryStage, stages))
     }
 
-    if (subStatusType === 'in_progress' || subStatusType === 'closed_lost') {
-      conditions.push(leadStatusWhere(ctx.tenant.id, subStatusType, stages.length === 1 ? stages[0] : null))
+    if (subStatusTypes.length > 0) {
+      conditions.push(or(...subStatusTypes.flatMap((status) =>
+        stages.length > 0
+          ? stages.map((stage) => leadStatusWhere(ctx.tenant.id, status, stage))
+          : [leadStatusWhere(ctx.tenant.id, status)],
+      ))!)
     }
 
-    if (subStatusId) {
-      conditions.push(eq(leads.subStatusId, subStatusId))
+    const legacyClosedAction = filters.closedAction?.trim()
+    if (subStatusSelections.length > 0) {
+      conditions.push(or(...subStatusSelections.map((selection) => {
+        const [id, action] = selection.split('::', 2)
+        return and(
+          sql`EXISTS (
+            SELECT 1 FROM pipeline_sub_statuses pss
+            WHERE pss.id = ${leads.subStatusId}
+              AND pss.id = ${id}
+              AND pss.tenant_id = ${ctx.tenant.id}
+          )`,
+          action || legacyClosedAction
+            ? eq(leads.closedAction, action ?? legacyClosedAction!)
+            : undefined,
+        )!
+      }))!)
     }
 
-    const closedActionFilter = url.searchParams.get('closedAction')?.trim()
-    if (closedActionFilter) {
-      conditions.push(eq(leads.closedAction, closedActionFilter))
+    if (subStatusSelections.length === 0 && legacyClosedAction) {
+      conditions.push(eq(leads.closedAction, legacyClosedAction))
+    }
+
+    if (officeIds.length > 0) {
+      conditions.push(or(...officeIds.map((id) =>
+        id === 'unassigned' ? isNull(leads.officeId) : eq(leads.officeId, id),
+      ))!)
+    }
+
+    if (countries.length > 0) {
+      conditions.push(or(...countries.map((country) =>
+        country === 'unassigned'
+          ? sql`coalesce(trim(${leads.country}), '') = ''`
+          : sql`trim(${leads.country}) = ${country}`,
+      ))!)
     }
 
     // ── Application filter conditions — uses EXISTS so lead shows once ─
@@ -183,24 +304,18 @@ export async function GET(req: NextRequest) {
           SELECT 1 FROM applications a
           WHERE a.lead_id = ${leads.id}
             AND a.tenant_id = ${ctx.tenant.id}
-            ${appUniversityName ? sql`AND a.university_name ILIKE ${'%' + appUniversityName + '%'}` : sql``
-          }
-            ${appCourseName ? sql`AND a.course_name ILIKE ${'%' + appCourseName + '%'}` : sql``
-          }
-            ${appSource ? sql`AND a.source = ${appSource}` : sql``
-          }
-            ${appStatus ? sql`AND a.application_status = ${appStatus}` : sql``
-          }
-            ${appIntakeMonth ? sql`AND a.intake_month = ${appIntakeMonth}` : sql``
-          }
-            ${appIntakeYear ? sql`AND a.intake_year = ${appIntakeYear}` : sql``
-          }
+            ${appUniversityName ? sql`AND a.university_name ILIKE ${'%' + appUniversityName + '%'}` : sql``}
+            ${appCourseName ? sql`AND a.course_name ILIKE ${'%' + appCourseName + '%'}` : sql``}
+            ${appSource.length ? sql`AND ${inArray(sql`a.source`, appSource)}` : sql``}
+            ${appStatus.length ? sql`AND ${inArray(sql`a.application_status`, appStatus)}` : sql``}
+            ${appIntakeMonths.length ? sql`AND ${inArray(sql`a.intake_month`, appIntakeMonths)}` : sql``}
+            ${appIntakeYears.length ? sql`AND ${inArray(sql`a.intake_year`, appIntakeYears)}` : sql``}
         )`
       )
     }
 
     // ── Application count filters ──────────────────────────────
-    if (hasApplications === 'yes') {
+    if (hasApplications.length === 1 && hasApplications[0] === 'yes') {
       conditions.push(
         sql`EXISTS (
           SELECT 1 FROM applications a
@@ -208,7 +323,7 @@ export async function GET(req: NextRequest) {
             AND a.tenant_id = ${ctx.tenant.id}
         )`
       )
-    } else if (hasApplications === 'no') {
+    } else if (hasApplications.length === 1 && hasApplications[0] === 'no') {
       conditions.push(
         sql`NOT EXISTS (
           SELECT 1 FROM applications a
@@ -219,36 +334,36 @@ export async function GET(req: NextRequest) {
     }
 
     // ── Lead intake filter conditions ──────────────────────────
-    if (leadIntakeMonth) {
-      conditions.push(eq(leads.intakeMonth, leadIntakeMonth))
+    if (leadIntakeMonths.length > 0) {
+      conditions.push(inArray(leads.intakeMonth, leadIntakeMonths))
     }
-    if (leadIntakeYear) {
-      conditions.push(eq(leads.intakeYear, leadIntakeYear))
+    if (leadIntakeYears.length > 0) {
+      conditions.push(inArray(leads.intakeYear, leadIntakeYears))
     }
 
     // ── Revenue intake filter (subquery) ───────────────────────
-    if (revIntakeMonth || revIntakeYear) {
+    if (revIntakeMonths.length > 0 || revIntakeYears.length > 0) {
       const revSubConditions = [eq(leadRevenues.leadId, leads.id)]
-      if (revIntakeMonth) revSubConditions.push(eq(leadRevenues.intakeMonth, revIntakeMonth))
-      if (revIntakeYear) revSubConditions.push(eq(leadRevenues.intakeYear, revIntakeYear))
+      if (revIntakeMonths.length > 0) revSubConditions.push(inArray(leadRevenues.intakeMonth, revIntakeMonths))
+      if (revIntakeYears.length > 0) revSubConditions.push(inArray(leadRevenues.intakeYear, revIntakeYears))
       conditions.push(
         sql`EXISTS (SELECT 1 FROM lead_revenues WHERE ${and(...revSubConditions)})`
       )
     }
 
     // ── Campaign name filter ───────────────────────────────────
-    if (campaignName?.trim()) {
+    if (campaignNames.length > 0) {
       conditions.push(
-        sql`COALESCE(
+        inArray(sql`COALESCE(
           (SELECT ci.campaign_name FROM csv_imports ci WHERE ci.id = ${leads.csvImportId} LIMIT 1),
           ${leads.rawData}->>'campaign_name'
-        ) = ${campaignName.trim()}`,
+        )`, campaignNames),
       )
     }
 
     // ── Import file name filter ────────────────────────────────
-    if (importFileName?.trim()) {
-      conditions.push(eq(csvImports.fileName, importFileName))
+    if (importFileNames.length > 0) {
+      conditions.push(inArray(csvImports.fileName, importFileNames))
     }
 
     const where = and(...conditions)
@@ -332,11 +447,9 @@ export async function GET(req: NextRequest) {
       dealCurrency: leads.dealCurrency,
       createdAt: leads.createdAt,
       updatedAt: leads.updatedAt,
-      subStatusType: sql<string | null>`(
-        SELECT type FROM pipeline_sub_statuses
-        WHERE pipeline_sub_statuses.id = ${leads.subStatusId}
-        LIMIT 1
-      )`.as('sub_status_type'),
+      subStatusType: pipelineSubStatuses.type,
+      subStatusLabel: pipelineSubStatuses.label,
+      closedAction: leads.closedAction,
       campaignName: sql<string | null>`COALESCE(
         (
           SELECT ci.campaign_name FROM csv_imports ci
@@ -373,6 +486,13 @@ export async function GET(req: NextRequest) {
           and(eq(csvImports.id, leads.csvImportId), eq(csvImports.tenantId, ctx.tenant.id)),
         )
         .leftJoin(
+          pipelineSubStatuses,
+          and(
+            eq(pipelineSubStatuses.id, leads.subStatusId),
+            eq(pipelineSubStatuses.tenantId, ctx.tenant.id),
+          ),
+        )
+        .leftJoin(
           offices,
           and(eq(offices.id, leads.officeId), eq(offices.tenantId, ctx.tenant.id)),
         )
@@ -401,6 +521,13 @@ export async function GET(req: NextRequest) {
       .leftJoin(
         csvImports,
         and(eq(csvImports.id, leads.csvImportId), eq(csvImports.tenantId, ctx.tenant.id)),
+      )
+      .leftJoin(
+        pipelineSubStatuses,
+        and(
+          eq(pipelineSubStatuses.id, leads.subStatusId),
+          eq(pipelineSubStatuses.tenantId, ctx.tenant.id),
+        ),
       )
       .leftJoin(
         offices,

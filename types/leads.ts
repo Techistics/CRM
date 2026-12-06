@@ -1,5 +1,5 @@
 import type { LeadActivity, User } from '@/types/models'
-import type { LeadRow, Agent, SubStatusType } from '@/types/LeadsDashboard'
+import type { LeadRow, Agent } from '@/types/LeadsDashboard'
 export type { StageValue } from '@/types/models'
 
 export type ActivityRow = {
@@ -71,12 +71,14 @@ export type LeadsTableProps = {
 export type PendingFilters = {
   tags: string[]
   stage: string | null
-  subStatusType: SubStatusType | null
+  subStatusType: string | null
   subStatusId: string | null
   closedAction: string | null
   assignedTo: string | null
   source: string | null
   campaignName: string | null
+  office: string | null
+  country: string | null
   appUniversityName: string | null
   appCourseName: string | null
   appSource: string | null

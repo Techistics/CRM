@@ -1,6 +1,6 @@
 import { db } from '@/db'
 import { leads, leadReminders, users, tenantMembers, pipelineSubStatuses } from '@/db/schema'
-import { eq, count, gte, lte, isNull, and, sql } from 'drizzle-orm'
+import { eq, count, gte, lte, isNull, and, inArray, sql } from 'drizzle-orm'
 import AnalyticsOverviewClient from './AnalyticsOverviewClient'
 import { loadChartSnapshotsByWindow } from '@/lib/analytics-pipeline'
 import { reconcileOverdueRemindersForTenant } from '@/lib/lead-reminders-sync'
@@ -88,7 +88,7 @@ export default async function AdminOverviewPage({
     byStage,
     newLeadsTodayRow,
     unassignedRow,
-    proUsers,
+    counselorUsers,
     agentStatsRaw,
     valueAggs,
     teamPerformance,
@@ -131,7 +131,10 @@ export default async function AdminOverviewPage({
       .select({ id: users.id, name: users.name, email: users.email })
       .from(tenantMembers)
       .innerJoin(users, eq(tenantMembers.userId, users.id))
-      .where(and(eq(tenantMembers.tenantId, tenant.id), eq(tenantMembers.role, 'PRO'))),
+      .where(and(
+        eq(tenantMembers.tenantId, tenant.id),
+        inArray(tenantMembers.role, role === 'ADMIN' ? ['ADMIN', 'PRO'] : ['PRO']),
+      )),
     db
       .select({
         assignedTo: leads.assignedTo,
@@ -247,7 +250,7 @@ export default async function AdminOverviewPage({
   const newLeadsToday = Number(newLeadsTodayRow[0]?.c ?? 0)
   const unassignedCount = Number(unassignedRow[0]?.c ?? 0)
 
-  const agentStats = proUsers.map(agent => {
+  const agentStats = counselorUsers.map(agent => {
     const stats = agentStatsRaw.find(s => s.assignedTo === agent.id)
     return { ...agent, total: stats?.total ?? 0, paid: stats?.paid ?? 0, cancelled: stats?.cancelled ?? 0, active: stats?.active ?? 0, totalValue: stats?.totalValue ?? 0 }
   })
@@ -313,7 +316,7 @@ export default async function AdminOverviewPage({
 
   const agentBreakdownMap = new Map<string, { agentId: string, agentName: string, totalLeads: number, stages: StageCounts }>()
 
-  for (const agent of proUsers) {
+  for (const agent of counselorUsers) {
     agentBreakdownMap.set(agent.id, {
       agentId: agent.id,
       agentName: agent.name || 'Unknown',
@@ -353,7 +356,7 @@ export default async function AdminOverviewPage({
     }))
 
   const filteredAgentBreakdownMap = new Map<string, { agentId: string, agentName: string, totalLeads: number, stages: StageCounts }>()
-  for (const agent of proUsers) {
+  for (const agent of counselorUsers) {
     filteredAgentBreakdownMap.set(agent.id, {
       agentId: agent.id,
       agentName: agent.name || 'Unknown',

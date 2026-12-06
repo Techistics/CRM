@@ -9,6 +9,7 @@ import {
   CampaignOfficeBadges,
   LeadAssigneeCell,
   LeadStageBadge,
+  LeadSubStatusBadge,
   LeadStatusBadge,
 } from '@/components/leads/LeadTableCells'
 
@@ -114,6 +115,13 @@ const LeadTableRow = memo(function LeadTableRow({
       <td className="px-4 py-3">
         <LeadStageBadge stage={lead.stage} stageInfo={stageInfo} />
       </td>
+      <td className="px-4 py-3">
+        <LeadSubStatusBadge
+          label={lead.subStatusLabel}
+          type={lead.subStatusType}
+          closedAction={lead.closedAction}
+        />
+      </td>
 
       <td className="hidden px-4 py-3 sm:table-cell">
         <LeadAssigneeCell assignedTo={lead.assignedTo} assigneeName={assigneeName} />
@@ -181,6 +189,7 @@ export function LeadsTable({
               <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Apps</th>
               <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Status</th>
               <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Stage</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Sub Status</th>
 
               <th className="hidden px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 sm:table-cell">Assigned To</th>
             </tr>

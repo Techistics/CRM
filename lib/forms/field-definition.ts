@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js'
 
 export const FORM_FIELD_TYPES = [
   'text',
@@ -27,6 +28,34 @@ export const FORM_FIELD_MAPPINGS = [
   'custom',
 ] as const
 
+export const FORM_PHONE_COUNTRY_CODES = [
+  { dialCode: '+92', label: 'Pakistan (+92)', countryCode: 'PK' },
+  { dialCode: '+44', label: 'United Kingdom (+44)', countryCode: 'GB' },
+  { dialCode: '+1', label: 'United States / Canada (+1)', countryCode: 'US' },
+  { dialCode: '+971', label: 'United Arab Emirates (+971)', countryCode: 'AE' },
+  { dialCode: '+966', label: 'Saudi Arabia (+966)', countryCode: 'SA' },
+  { dialCode: '+91', label: 'India (+91)', countryCode: 'IN' },
+  { dialCode: '+61', label: 'Australia (+61)', countryCode: 'AU' },
+  { dialCode: '+64', label: 'New Zealand (+64)', countryCode: 'NZ' },
+  { dialCode: '+880', label: 'Bangladesh (+880)', countryCode: 'BD' },
+  { dialCode: '+974', label: 'Qatar (+974)', countryCode: 'QA' },
+  { dialCode: '+973', label: 'Bahrain (+973)', countryCode: 'BH' },
+  { dialCode: '+968', label: 'Oman (+968)', countryCode: 'OM' },
+  { dialCode: '+965', label: 'Kuwait (+965)', countryCode: 'KW' },
+  { dialCode: '+65', label: 'Singapore (+65)', countryCode: 'SG' },
+  { dialCode: '+60', label: 'Malaysia (+60)', countryCode: 'MY' },
+  { dialCode: '+86', label: 'China (+86)', countryCode: 'CN' },
+  { dialCode: '+81', label: 'Japan (+81)', countryCode: 'JP' },
+  { dialCode: '+49', label: 'Germany (+49)', countryCode: 'DE' },
+  { dialCode: '+33', label: 'France (+33)', countryCode: 'FR' },
+  { dialCode: '+27', label: 'South Africa (+27)', countryCode: 'ZA' },
+  { dialCode: '+90', label: 'Turkey (+90)', countryCode: 'TR' },
+] as const satisfies readonly {
+  dialCode: string
+  label: string
+  countryCode: CountryCode
+}[]
+
 export type FormFieldType = (typeof FORM_FIELD_TYPES)[number]
 export type FormFieldMapping = (typeof FORM_FIELD_MAPPINGS)[number]
 
@@ -37,6 +66,25 @@ export type FormFieldDefinition = {
   required: boolean
   options?: string[]
   mapsTo: FormFieldMapping
+}
+
+export function normalizeFormPhone(value: string, dialCode = '+92'): string | null {
+  const trimmed = value.trim()
+  if (!trimmed) return null
+
+  const country = FORM_PHONE_COUNTRY_CODES.find((item) => item.dialCode === dialCode)
+  if (!country) return null
+
+  const internationalValue = trimmed.startsWith('00')
+    ? `+${trimmed.slice(2)}`
+    : trimmed
+  const isInternational = internationalValue.startsWith('+')
+  const parsed = parsePhoneNumberFromString(
+    internationalValue,
+    isInternational ? undefined : country.countryCode,
+  )
+
+  return parsed?.isValid() ? parsed.number : null
 }
 
 export const DEFAULT_SOURCE_OPTIONS = [
@@ -232,7 +280,10 @@ function getTextMaxLength(field: FormFieldDefinition): number {
   }
 }
 
-function makeFieldValueSchema(field: FormFieldDefinition): z.ZodType {
+function makeFieldValueSchema(
+  field: FormFieldDefinition,
+  phoneDialCode: string,
+): z.ZodType {
   if (field.key === 'office') return z.string().uuid()
 
   let valueSchema: z.ZodType
@@ -258,13 +309,14 @@ function makeFieldValueSchema(field: FormFieldDefinition): z.ZodType {
       valueSchema = z.string().trim().email().max(254)
       break
     case 'phone':
-      valueSchema = z
-        .string()
-        .trim()
-        .min(7)
-        .max(30)
-        .regex(/^[+\d\s().-]+$/)
-        .refine((value) => value.replace(/\D/g, '').length >= 7)
+      valueSchema = z.string().trim().transform((value, ctx) => {
+        const normalized = normalizeFormPhone(value, phoneDialCode)
+        if (!normalized) {
+          ctx.addIssue({ code: 'custom', message: 'Enter a valid phone number' })
+          return z.NEVER
+        }
+        return normalized
+      })
       break
     case 'dropdown':
       valueSchema = z.string().refine(
@@ -296,12 +348,18 @@ function makeFieldValueSchema(field: FormFieldDefinition): z.ZodType {
   )
 }
 
-export function createFormSubmissionSchema(fields: readonly FormFieldDefinition[]) {
+export function createFormSubmissionSchema(
+  fields: readonly FormFieldDefinition[],
+  phoneDialCodes: Readonly<Record<string, string>> = {},
+) {
   const shape: Record<string, z.ZodType> = {
     website: z.string().trim().max(500).optional().default(''),
   }
   for (const field of fields) {
-    shape[field.key] = makeFieldValueSchema(field)
+    shape[field.key] = makeFieldValueSchema(
+      field,
+      phoneDialCodes[field.key] ?? '+92',
+    )
   }
   return z.object(shape).strict()
 }

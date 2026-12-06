@@ -1,10 +1,24 @@
 import { and, asc, eq } from 'drizzle-orm'
+import { Cormorant_Garamond, Inter } from 'next/font/google'
 import { notFound } from 'next/navigation'
 
 import { db } from '@/db'
 import { forms, offices, tenants } from '@/db/schema'
 import { PublicForm } from '@/components/forms/PublicForm'
 import { getFormFields } from '@/lib/forms/field-definition'
+
+const formDisplayFont = Cormorant_Garamond({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-form-display',
+  display: 'swap',
+})
+
+const formSansFont = Inter({
+  subsets: ['latin'],
+  variable: '--font-form-sans',
+  display: 'swap',
+})
 
 export default async function PublicFormPage({
   params,
@@ -32,11 +46,14 @@ export default async function PublicFormPage({
     .orderBy(asc(offices.sortOrder), asc(offices.name))
 
   return (
-    <PublicForm
-      tenantName={form.tenantName}
-      offices={activeOffices}
-      fields={getFormFields(form.fields)}
-      slug={slug}
-    />
+    <div className={`${formDisplayFont.variable} ${formSansFont.variable}`}>
+      <PublicForm
+        tenantName={form.tenantName}
+        offices={activeOffices}
+        fields={getFormFields(form.fields)}
+        slug={slug}
+        sansFontClassName={formSansFont.className}
+      />
+    </div>
   )
 }

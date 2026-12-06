@@ -21,7 +21,7 @@ export default async function LeadDetailPage({
 }: {
   params: Promise<{ id: string }>
 }) {
-  const { tenant, permissions } = await requirePermissionSession('leads.view')
+  const { tenant, role } = await requirePermissionSession('leads.view')
   const { id } = await params
 
   const lead = await getLeadInTenant(id, tenant.id)
@@ -151,7 +151,7 @@ export default async function LeadDetailPage({
       tags={tags} 
       activeStages={stageAssignments.map((r) => r.stageKey)}
       stageLabels={stageLabels}
-      canMoveStageBackward={canMovePipelineBackward(permissions)}
+      canMoveStageBackward={canMovePipelineBackward(role)}
     />
   )
 }

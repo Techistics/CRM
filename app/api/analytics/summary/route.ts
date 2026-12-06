@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/db'
 import { users, tenantMembers, leads, tenantTimesheets, leadActivities, leadRevenues } from '@/db/schema'
-import { eq, and, gte, lte, isNull, sql } from 'drizzle-orm'
+import { eq, and, gte, lte, inArray, isNull, sql } from 'drizzle-orm'
 import { requireTenantMemberApi } from '@/lib/tenant-api'
 import { canViewAllAnalytics, toMemberScope } from '@/lib/member-scope'
 
@@ -49,7 +49,7 @@ export async function GET(request: Request) {
     // Build main user stats query
     const whereConditions = [
       eq(tenantMembers.tenantId, tenant.id),
-      eq(tenantMembers.role, 'PRO'),
+      inArray(tenantMembers.role, ctx.role === 'ADMIN' ? ['ADMIN', 'PRO'] : ['PRO']),
       isNull(tenantMembers.deletedAt),
     ]
     if (!viewAll) {

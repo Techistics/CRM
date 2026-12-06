@@ -108,7 +108,6 @@ export function LeadsDashboard({
   }, [searchParams, tenantSlug, role, router])
 
   const assignedTo = searchParams.get('assignedTo') ?? undefined
-  const q = searchParams.get('q') ?? undefined
   const page = searchParams.get('page') ?? '1'
   const pageSizeParam = searchParams.get('pageSize') ?? '10'
   const tagsParam = searchParams.get('tags') ?? undefined
@@ -130,6 +129,8 @@ export function LeadsDashboard({
   const sourceFilter = searchParams.get('source') ?? undefined
   const campaignNameFilter = searchParams.get('campaignName') ?? undefined
   const importFileNameFilter = searchParams.get('importFileName') ?? undefined
+  const officeFilter = searchParams.get('office') ?? undefined
+  const countryFilter = searchParams.get('country') ?? undefined
 
   const currentPage = Math.max(1, Number(page) || 1)
   const pageSize = Number(pageSizeParam) || 10
@@ -149,30 +150,9 @@ export function LeadsDashboard({
     setLoading(true)
     setError(null)
     try {
-      const params = new URLSearchParams()
+      const params = new URLSearchParams(searchParams.toString())
       params.set('page', String(currentPage))
       params.set('pageSize', String(pageSize))
-      if (q) params.set('q', q)
-      if (assignedTo) params.set('assignedTo', assignedTo)
-      if (tagsParam) params.set('tags', tagsParam)
-      if (stageFilter) params.set('stage', stageFilter)
-      if (subStatusTypeFilter) params.set('subStatusType', subStatusTypeFilter)
-      if (subStatusIdFilter) params.set('subStatusId', subStatusIdFilter)
-      if (closedActionFilter) params.set('closedAction', closedActionFilter)
-      if (appUniversityNameFilter) params.set('appUniversityName', appUniversityNameFilter)
-      if (appCourseNameFilter) params.set('appCourseName', appCourseNameFilter)
-      if (appSourceFilter) params.set('appSource', appSourceFilter)
-      if (appStatusFilter) params.set('appStatus', appStatusFilter)
-      if (appIntakeMonthFilter) params.set('appIntakeMonth', appIntakeMonthFilter)
-      if (appIntakeYearFilter) params.set('appIntakeYear', appIntakeYearFilter)
-      if (leadIntakeMonthFilter) params.set('leadIntakeMonth', leadIntakeMonthFilter)
-      if (leadIntakeYearFilter) params.set('leadIntakeYear', leadIntakeYearFilter)
-      if (revIntakeMonthFilter) params.set('revIntakeMonth', revIntakeMonthFilter)
-      if (revIntakeYearFilter) params.set('revIntakeYear', revIntakeYearFilter)
-      if (hasApplicationsFilter) params.set('hasApplications', hasApplicationsFilter)
-      if (sourceFilter) params.set('source', sourceFilter)
-      if (campaignNameFilter) params.set('campaignName', campaignNameFilter)
-      if (importFileNameFilter) params.set('importFileName', importFileNameFilter)
       params.set('_t', Date.now().toString())
 
       const [leadsRes, agentsRes] = await Promise.all([
@@ -195,9 +175,7 @@ export function LeadsDashboard({
       setLoading(false)
     }
   }, [
-    assignedTo, currentPage, pageSize, q, stageFilter, subStatusTypeFilter, subStatusIdFilter, closedActionFilter, tagsParam,
-    appUniversityNameFilter, appCourseNameFilter, appSourceFilter, appStatusFilter, appIntakeMonthFilter, appIntakeYearFilter,
-    leadIntakeMonthFilter, leadIntakeYearFilter, revIntakeMonthFilter, revIntakeYearFilter, hasApplicationsFilter, sourceFilter, campaignNameFilter, importFileNameFilter
+    currentPage, pageSize, searchParams,
   ])
 
   useEffect(() => {
@@ -237,26 +215,35 @@ export function LeadsDashboard({
   }, [agents])
 
   const activeFilterCount = useMemo(() => {
-    let count = 0
-    if (stageFilter) count++
-    if (subStatusTypeFilter) count++
-    if (subStatusIdFilter) count++
-    if (closedActionFilter) count++
-
-    if (assignedTo) count++
-    if (tagsParam) count++
-    if (appUniversityNameFilter || appCourseNameFilter || appSourceFilter || appStatusFilter) count++
-    if (leadIntakeMonthFilter || leadIntakeYearFilter) count++
-    if (revIntakeMonthFilter || revIntakeYearFilter) count++
-    if (hasApplicationsFilter) count++
-    if (sourceFilter) count++
-    if (campaignNameFilter) count++
-    if (importFileNameFilter) count++
-    return count
+    const hasValue = (value: string | undefined) =>
+      Boolean(value?.split(',').some((item) => item.trim().length > 0))
+    const active = [
+      hasValue(stageFilter),
+      hasValue(subStatusTypeFilter),
+      hasValue(subStatusIdFilter) || hasValue(closedActionFilter),
+      hasValue(assignedTo),
+      hasValue(tagsParam),
+      hasValue(sourceFilter),
+      hasValue(campaignNameFilter),
+      hasValue(importFileNameFilter),
+      hasValue(officeFilter),
+      hasValue(countryFilter),
+      hasValue(appUniversityNameFilter),
+      hasValue(appCourseNameFilter),
+      hasValue(appSourceFilter),
+      hasValue(appStatusFilter),
+      hasValue(appIntakeMonthFilter) || hasValue(appIntakeYearFilter),
+      hasValue(leadIntakeMonthFilter) || hasValue(leadIntakeYearFilter),
+      hasValue(revIntakeMonthFilter) || hasValue(revIntakeYearFilter),
+      hasValue(hasApplicationsFilter),
+    ]
+    return active.filter(Boolean).length
   }, [
     stageFilter, subStatusTypeFilter, subStatusIdFilter, closedActionFilter, assignedTo, tagsParam,
     appUniversityNameFilter, appCourseNameFilter, appSourceFilter, appStatusFilter,
-    leadIntakeMonthFilter, leadIntakeYearFilter, revIntakeMonthFilter, revIntakeYearFilter, hasApplicationsFilter, sourceFilter, campaignNameFilter, importFileNameFilter
+    appIntakeMonthFilter, appIntakeYearFilter, leadIntakeMonthFilter, leadIntakeYearFilter,
+    revIntakeMonthFilter, revIntakeYearFilter, hasApplicationsFilter, sourceFilter, campaignNameFilter,
+    importFileNameFilter, officeFilter, countryFilter,
   ])
 
   const handleToggleSelect = useCallback((id: string, checked: boolean) => {
@@ -268,9 +255,40 @@ export function LeadsDashboard({
     })
   }, [])
 
-  const handleToggleSelectAll = useCallback((checked: boolean) => {
-    setSelectedIds(checked ? new Set(filteredLeads.map((l) => l.id)) : new Set())
-  }, [filteredLeads])
+  const fetchAllMatchingLeadIds = useCallback(async () => {
+    const params = new URLSearchParams(searchParams.toString())
+    params.set('idsOnly', 'true')
+    params.delete('page')
+    params.delete('pageSize')
+
+    const response = await fetch(`/api/leads?${params.toString()}`)
+    const payload = await response.json()
+    if (!response.ok) {
+      throw new Error(payload.error || 'Failed to fetch matching lead IDs')
+    }
+
+    const leadIds: unknown = payload.data?.leadIds
+    if (!Array.isArray(leadIds) || !leadIds.every((id): id is string => typeof id === 'string')) {
+      throw new Error('Received invalid matching lead IDs')
+    }
+    return leadIds
+  }, [searchParams])
+
+  const handleToggleSelectAll = useCallback(async (checked: boolean) => {
+    if (!checked) {
+      setSelectedIds(new Set())
+      return
+    }
+
+    setBulkActionLoading(true)
+    await apiCall(async () => {
+      const leadIds = await fetchAllMatchingLeadIds()
+      if (leadIds.length === 0) throw new Error('No leads matching the current filters were found.')
+      setSelectedIds(new Set(leadIds))
+      return true
+    }, { errorMsg: 'Failed to select matching leads' })
+    setBulkActionLoading(false)
+  }, [fetchAllMatchingLeadIds])
 
   const handleBulkAssign = async (newAssignedTo: string) => {
     setBulkActionLoading(true)
@@ -359,21 +377,8 @@ export function LeadsDashboard({
   const handleExportAll = async () => {
     setBulkActionLoading(true)
     await apiCall(async () => {
-      const params = new URLSearchParams()
-      params.set('idsOnly', 'true')
-      if (q) params.set('q', q)
-      if (stageFilter) params.set('stage', stageFilter)
-      if (assignedTo) params.set('assignedTo', assignedTo)
-      if (tagsParam) params.set('tags', tagsParam)
-
-      const idsRes = await fetch(`/api/leads?${params.toString()}`)
-      if (!idsRes.ok) {
-        const errorData = await idsRes.json()
-        throw new Error(errorData.error || 'Failed to fetch lead IDs')
-      }
-      const idsData = await idsRes.json()
-      const leadIds = idsData.data?.leadIds as string[] | undefined
-      if (!leadIds || leadIds.length === 0) throw new Error('No leads matching the current filters were found.')
+      const leadIds = await fetchAllMatchingLeadIds()
+      if (leadIds.length === 0) throw new Error('No leads matching the current filters were found.')
 
       const res = await fetch('/api/leads/bulk-export', {
         method: 'POST',
@@ -492,14 +497,7 @@ export function LeadsDashboard({
                 currentPage={currentPage}
                 totalPages={totalPages}
                 makeHref={(p) => {
-                  const sp = new URLSearchParams()
-                  if (assignedTo) sp.set('assignedTo', assignedTo)
-                  if (q) sp.set('q', q)
-                  if (tagsParam) sp.set('tags', tagsParam)
-                  if (stageFilter) sp.set('stage', stageFilter)
-                  if (subStatusTypeFilter) sp.set('subStatusType', subStatusTypeFilter)
-                  if (subStatusIdFilter) sp.set('subStatusId', subStatusIdFilter)
-                  if (closedActionFilter) sp.set('closedAction', closedActionFilter)
+                  const sp = new URLSearchParams(searchParams.toString())
                   if (pageSize !== 10) sp.set('pageSize', String(pageSize))
                   sp.set('page', String(p))
                   return `${tenantPath(tenantSlug, `/${role.toLowerCase()}/leads`)}?${sp.toString()}`

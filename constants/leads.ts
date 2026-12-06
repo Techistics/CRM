@@ -9,6 +9,8 @@ export const EMPTY_FILTERS: PendingFilters = {
   assignedTo: null,
   source: null,
   campaignName: null,
+  office: null,
+  country: null,
   appUniversityName: null,
   appCourseName: null,
   appSource: null,
@@ -25,7 +27,7 @@ export const EMPTY_FILTERS: PendingFilters = {
 
 export const FILTER_URL_KEYS = [
   'stage', 'subStatusType', 'subStatusId', 'closedAction', 'assignedTo', 'source', 'tags', 'page',
-  'campaignName', 'importFileName',
+  'campaignName', 'importFileName', 'office', 'country',
   'appUniversityName', 'appCourseName', 'appSource', 'appStatus', 'appIntakeMonth', 'appIntakeYear',
   'leadIntakeMonth', 'leadIntakeYear', 'revIntakeMonth', 'revIntakeYear', 'hasApplications',
 ] as const

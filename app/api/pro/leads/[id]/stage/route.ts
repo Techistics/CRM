@@ -84,7 +84,7 @@ export async function PATCH(
       primaryStage, 
       pipeline.stages, 
       parsed.data.deadReason,
-      { allowBackward: canMovePipelineBackward(ctx.permissions ?? []) },
+      { allowBackward: canMovePipelineBackward(ctx.role) },
     )
     if (!validation.valid) {
       return errorResponse(validation.error!, 'INVALID_TRANSITION', 400)

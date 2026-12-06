@@ -136,7 +136,7 @@ export default async function ProLeadDetailPage({
       currentUser={{ id: ctx.dbUserId }}
       canDelete={can(ctx.permissions, 'leads.delete')}
       canAssign={can(ctx.permissions, 'leads.assign')}
-      canMoveStageBackward={canMovePipelineBackward(ctx.permissions)}
+      canMoveStageBackward={canMovePipelineBackward(ctx.role)}
       canViewPayments={canViewPayments(ctx.role, ctx.permissions)}
       canEditPayments={canEditPayments(ctx.role, ctx.permissions)}
       stageLabels={stageLabels}

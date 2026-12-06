@@ -89,6 +89,38 @@ export function LeadStatusBadge({ subStatusType }: { subStatusType?: string | nu
   )
 }
 
+export function LeadSubStatusBadge({
+  label,
+  type,
+  closedAction,
+}: {
+  label?: string | null
+  type?: string | null
+  closedAction?: string | null
+}) {
+  const subStatusLabel = label?.trim()
+  const action = closedAction?.trim()
+  const fullLabel = action
+    ? type === 'in_progress'
+      ? action
+      : type === 'closed_lost'
+        ? `${subStatusLabel || 'Closed Lost'} — ${action}`
+        : subStatusLabel
+    : subStatusLabel
+
+  if (!fullLabel) return <span className="text-sm text-slate-400">—</span>
+
+  return (
+    <Badge
+      variant="outline"
+      title={fullLabel}
+      className="max-w-[220px] rounded-md border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+    >
+      <span className="block max-w-[200px] truncate">{fullLabel}</span>
+    </Badge>
+  )
+}
+
 export function LeadStageBadge({
   stage,
   stageInfo,

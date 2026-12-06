@@ -27,9 +27,9 @@ export function can(permissions: PermissionSet, permission: Permission): boolean
   return hasPermission(permissions, permission)
 }
 
-/** Members with leads.edit can move a lead backward in the pipeline. */
-export function canMovePipelineBackward(permissions: PermissionSet): boolean {
-  return can(permissions, 'leads.edit')
+/** Only admins can move a lead backward in the pipeline. */
+export function canMovePipelineBackward(role: TenantAppRole): boolean {
+  return role === 'ADMIN'
 }
 
 export function canAny(permissions: PermissionSet, checks: Permission[]): boolean {
